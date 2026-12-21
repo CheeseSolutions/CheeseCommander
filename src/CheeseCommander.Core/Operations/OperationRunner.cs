@@ -37,6 +37,8 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
 
     private void TransferAll(EntryPath targetFolder, bool move)
     {
+        // The user can name a folder that does not exist yet.
+        if (!Attempt(targetFolder, () => Directory.CreateDirectory(targetFolder.Path))) return;
         var later = new List<(EntryPath Source, EntryPath Target)>();
         foreach (var source in Request.Sources)
         {
@@ -269,6 +271,7 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
             case ConflictChoice.OverwriteOlder when canOverwrite && node.Entry.Modified > existing.Modified:
                 return ConflictChoice.Overwrite;
             default:
+                operation.AddSkipped();
                 return ConflictChoice.Skip;
         }
     }

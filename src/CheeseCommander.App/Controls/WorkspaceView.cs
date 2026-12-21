@@ -1,7 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Threading;
 using CheeseCommander.Core.Files;
@@ -18,14 +16,11 @@ public sealed class WorkspaceView : Decorator
     private readonly Dictionary<Pane, PaneView> _panes = [];
     private Workspace? _workspace;
 
-    public WorkspaceView()
-    {
-        // On the way down: Tab would otherwise move the focus to the next button.
-        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
-    }
-
     /// <summary>Enter or a double click on a row.</summary>
     internal event Action<Pane, FileEntry>? Opened;
+
+    /// <summary>The menu of the lists' rows; set before <see cref="Workspace"/>.</summary>
+    internal MenuFlyout? RowMenu { get; set; }
 
     /// <summary>Set once.</summary>
     internal Workspace? Workspace
@@ -45,6 +40,16 @@ public sealed class WorkspaceView : Decorator
     internal void FocusActive()
     {
         if (_workspace is not null && _panes.TryGetValue(_workspace.Active, out var view)) view.FocusList();
+    }
+
+    internal void EditPath() => _panes[_workspace!.Active].EditPath();
+
+    internal void EditFilter() => _panes[_workspace!.Active].EditFilter();
+
+    /// <summary>Files were changed.</summary>
+    internal void UpdateSpace()
+    {
+        foreach (var view in _panes.Values) view.UpdateSpace();
     }
 
     private void Build()
@@ -69,7 +74,7 @@ public sealed class WorkspaceView : Decorator
         {
             if (!_panes.TryGetValue(pane, out var view))
             {
-                view = new PaneView(_workspace!, pane);
+                view = new PaneView(_workspace!, pane, RowMenu);
                 view.FileOpened += (sender, entry) => Opened?.Invoke(sender.Pane, entry);
                 _panes.Add(pane, view);
             }
@@ -117,43 +122,5 @@ public sealed class WorkspaceView : Decorator
     {
         foreach (var view in _panes.Values) view.UpdateRole();
         if (_workspace is not null && _panes.TryGetValue(_workspace.Active, out var active) && !active.IsKeyboardFocusWithin) active.FocusList();
-    }
-
-    /// <summary>The keys of panes and tabs, until the command registry takes them over.</summary>
-    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (_workspace is not { } workspace) return;
-        var pane = workspace.Active;
-        var inList = e.Source is FileList;
-        switch (e.Key, e.KeyModifiers)
-        {
-            case (Key.Tab, KeyModifiers.None) when inList:
-                workspace.Cycle(1);
-                break;
-            case (Key.Tab, KeyModifiers.Shift) when inList:
-                workspace.Cycle(-1);
-                break;
-            case (Key.Tab, KeyModifiers.Control):
-                pane.Cycle(1);
-                break;
-            case (Key.Tab, KeyModifiers.Control | KeyModifiers.Shift):
-                pane.Cycle(-1);
-                break;
-            case (Key.T, KeyModifiers.Control):
-                workspace.AddTab(pane);
-                break;
-            case (Key.W, KeyModifiers.Control):
-                workspace.CloseTab(pane, pane.Current);
-                break;
-            case (Key.Left, KeyModifiers.Alt):
-                _ = pane.Current.Browser.BackAsync();
-                break;
-            case (Key.Right, KeyModifiers.Alt):
-                _ = pane.Current.Browser.ForwardAsync();
-                break;
-            default:
-                return;
-        }
-        e.Handled = true;
     }
 }

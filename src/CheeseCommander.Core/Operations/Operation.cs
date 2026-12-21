@@ -37,6 +37,7 @@ public sealed class Operation
     private long _totalBytes;
     private int _items;
     private int _totalItems;
+    private int _skipped;
 
     internal Operation(OperationRequest request) => Request = request;
 
@@ -71,6 +72,15 @@ public sealed class Operation
         get
         {
             lock (_lock) return [.. _errors];
+        }
+    }
+
+    /// <summary>How many entries were left out because their target already exists.</summary>
+    public int Skipped
+    {
+        get
+        {
+            lock (_lock) return _skipped;
         }
     }
 
@@ -129,6 +139,11 @@ public sealed class Operation
             _bytes += bytes;
             _items += items;
         }
+    }
+
+    internal void AddSkipped()
+    {
+        lock (_lock) _skipped++;
     }
 
     internal void AddError(OperationError error)

@@ -1,0 +1,235 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using CheeseCommander.App.Commands;
+using CheeseCommander.App.Controls;
+using CheeseCommander.App.Dialogs;
+using CheeseCommander.Core.Commands;
+using CheeseCommander.Core.Listing;
+
+namespace CheeseCommander.App.Tests;
+
+/// <summary>The commands in the real window, from the key press to the files on the disk.</summary>
+public sealed class CommandTests : IDisposable
+{
+    private readonly TestWindow _app = new();
+
+    private FolderView View => _app.ViewModel.Workspace.Active.Current.Browser.View;
+
+    [AvaloniaFact]
+    public void Every_default_key_belongs_to_one_command_and_can_be_in_a_menu()
+    {
+        var keys = _app.ViewModel.Keymap.Commands.SelectMany(c => c.Keys).ToList();
+        Assert.Equal(keys.Count, keys.Distinct().Count());
+        Assert.All(keys, key => Assert.True(key.Problem is null && KeyNames.ToGesture(key) is not null, key.ToString()));
+        Assert.Equal(keys.Count, _app.ViewModel.Keymap.Commands.Sum(c => _app.ViewModel.Keymap.KeysOf(c).Count));
+    }
+
+    [AvaloniaFact]
+    public async Task F5_copies_to_the_other_pane()
+    {
+        Directory.CreateDirectory(_app.In("to"));
+        _app.ViewModel.Workspace.Cycle(1);
+        await _app.OpenAsync("to");
+        _app.ViewModel.Workspace.Cycle(1);
+        await _app.OpenAsync("", "dir");
+
+        _app.Press(PhysicalKey.F5);
+        Assert.Equal(_app.In("to/dir"), _app.Dialog.Input);
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => _app.ViewModel.Status == "Finished copying 'dir'");
+        Assert.True(File.Exists(_app.In("to/dir/a.txt")));
+        // The other pane shows it, and the keys work the list again.
+        Assert.Contains(_app.ViewModel.Workspace.Target!.Current.Browser.View.Rows, r => r.Name == "dir");
+        Assert.IsType<FileList>(_app.Window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaFact]
+    public async Task A_conflict_is_asked_in_the_window_and_skipping_is_the_default()
+    {
+        Directory.CreateDirectory(_app.In("to"));
+        File.WriteAllText(_app.In("to/a.txt"), "old");
+        File.WriteAllText(_app.In("dir/a.txt"), "new");
+        await _app.OpenAsync("dir", "a.txt");
+
+        foreach (var (overwrite, content) in new[] { (false, "old"), (true, "new") })
+        {
+            _app.Press(PhysicalKey.F5);
+            _app.Dialog.Input = _app.In("to") + "/";
+            _app.Dialog.ChooseDefault();
+            await TestWindow.UntilAsync(() => _app.ViewModel.Dialogs.Current is { HasInput: false });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            if (overwrite)
+            {
+                // Past "Keep both".
+                _app.Press(PhysicalKey.ArrowRight);
+                _app.Press(PhysicalKey.ArrowRight);
+            }
+            _app.Press(PhysicalKey.Enter);
+            await TestWindow.UntilAsync(() => _app.ViewModel.Operations.Operations.Count == 0);
+            Assert.Equal(content, File.ReadAllText(_app.In("to/a.txt")));
+            var status = "Finished copying 'a.txt'" + (content == "old" ? ", 1 skipped" : "");
+            await TestWindow.UntilAsync(() => _app.ViewModel.Status == status);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Renaming_and_new_folders_keep_the_cursor_on_the_new_name()
+    {
+        await _app.OpenAsync("dir", "a.txt");
+        _app.Press(PhysicalKey.F6, RawInputModifiers.Shift);
+        Assert.Equal(("a.txt", 1), (_app.Dialog.Input, _app.Dialog.Selected));
+        var input = _app.Window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "InputBox");
+        Assert.True(input.IsFocused);
+        input.Text = "x/y";
+        _app.Press(PhysicalKey.Enter);
+        Assert.NotNull(_app.Dialog.Problem);
+        input.Text = "z.txt";
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => View.Current!.Name == "z.txt");
+        Assert.True(File.Exists(_app.In("dir/z.txt")));
+
+        _app.Press(PhysicalKey.F7);
+        input.Text = "z.txt";
+        _app.Press(PhysicalKey.Enter);
+        // The name is taken: the question comes back with the reason.
+        await TestWindow.UntilAsync(() => _app.ViewModel.Dialogs.Current is { Problem: not null });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        input.Text = "sub";
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => View.Current!.Name == "sub");
+        Assert.True(Directory.Exists(_app.In("dir/sub")));
+    }
+
+    [AvaloniaFact]
+    public async Task Shift_delete_asks_and_escape_keeps_the_files()
+    {
+        await _app.OpenAsync("dir", "a.txt");
+        _app.Press(PhysicalKey.Delete, RawInputModifiers.Shift);
+        _app.Press(PhysicalKey.Escape);
+        Assert.Null(_app.ViewModel.Dialogs.Current);
+        Assert.True(File.Exists(_app.In("dir/a.txt")));
+
+        _app.Press(PhysicalKey.Delete, RawInputModifiers.Shift);
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => !File.Exists(_app.In("dir/a.txt")));
+        await TestWindow.UntilAsync(() => View.Rows.Count == 1);
+    }
+
+    [AvaloniaFact]
+    public async Task Delete_in_the_path_box_edits_the_text()
+    {
+        await _app.OpenAsync("dir", "a.txt");
+        _app.Press(PhysicalKey.L, RawInputModifiers.Control);
+        _app.Press(PhysicalKey.Delete);
+        Assert.Null(_app.ViewModel.Dialogs.Current);
+        Assert.Equal("", Assert.IsType<TextBox>(_app.Window.FocusManager!.GetFocusedElement()).Text);
+    }
+
+    [AvaloniaFact]
+    public async Task Masks_mark_and_the_filter_narrows_the_list()
+    {
+        File.WriteAllText(_app.In("dir/b.jpg"), "");
+        await _app.OpenAsync("dir");
+        _app.Press(PhysicalKey.NumPadAdd);
+        _app.Dialog.Input = "*.jpg";
+        _app.Dialog.ChooseDefault();
+        await TestWindow.UntilAsync(() => View.MarkedCount == 1);
+
+        _app.Press(PhysicalKey.S, RawInputModifiers.Control);
+        var filter = Assert.IsType<TextBox>(_app.Window.FocusManager!.GetFocusedElement());
+        filter.Text = "a.t";
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["..", "a.txt"], View.Rows.Select(r => r.Name));
+        _app.Press(PhysicalKey.Escape);
+        Assert.Equal(3, View.Rows.Count);
+        Assert.IsType<FileList>(_app.Window.FocusManager.GetFocusedElement());
+    }
+
+    [AvaloniaFact]
+    public async Task Hidden_files_are_shown_in_all_tabs_and_kept()
+    {
+        File.WriteAllText(_app.In(".hidden"), "");
+        if (OperatingSystem.IsWindows()) File.SetAttributes(_app.In(".hidden"), FileAttributes.Hidden);
+        await _app.OpenAsync("");
+        Assert.DoesNotContain(View.Rows, r => r.Name == ".hidden");
+        _app.Press(PhysicalKey.H, RawInputModifiers.Control);
+        Assert.Contains(View.Rows, r => r.Name == ".hidden");
+        _app.Press(PhysicalKey.T, RawInputModifiers.Control);
+        Assert.True(View.ShowHidden);
+        Assert.True(_app.Settings.ShowHidden);
+    }
+
+    [AvaloniaFact]
+    public void A_shortcut_is_recorded_taken_from_another_command_and_saved()
+    {
+        _app.Press(PhysicalKey.F1);
+        var page = _app.ViewModel.Shortcuts;
+        page.Search = "f7";
+        var row = Assert.Single(page.Rows);
+        Assert.Equal("New folder", row.Name);
+
+        row.Record();
+        _app.Press(PhysicalKey.K);
+        Assert.NotNull(row.Problem);
+        _app.Press(PhysicalKey.F5);
+        Assert.True(row.CanTake);
+        row.Take();
+        Assert.Equal(["F7", "F5"], row.Keys.Select(k => k.Text));
+        Assert.Equal(["F7", "F5"], _app.Settings.Shortcuts![AppCommands.NewFolder]);
+        Assert.Null(_app.ViewModel.KeyBar.Single(i => i.Name == "Copy").Key);
+
+        _app.Press(PhysicalKey.Escape);
+        Assert.False(_app.ViewModel.ShortcutsOpen);
+        _app.Press(PhysicalKey.F5);
+        Assert.Equal("New folder", _app.Dialog.Title);
+        _app.Press(PhysicalKey.Escape);
+
+        page.ResetAll();
+        Assert.Empty(_app.Settings.Shortcuts!);
+        Assert.Equal("F5", _app.ViewModel.KeyBar[0].Key);
+    }
+
+    [AvaloniaFact]
+    public void A_right_click_offers_the_file_commands()
+    {
+        var list = _app.Window.GetVisualDescendants().OfType<FileList>().First();
+        var row = list.TranslatePoint(new Point(60, FileList.HeaderHeight + (FileList.RowHeight * 1.5)), _app.Window)!.Value;
+        _app.Window.MouseDown(row, MouseButton.Right);
+        _app.Window.MouseUp(row, MouseButton.Right);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        var menu = Assert.IsType<MenuFlyout>(list.ContextFlyout);
+        Assert.True(menu.IsOpen);
+        Assert.Equal(1, list.View!.Cursor);
+        var copy = Assert.IsType<MenuItem>(menu.Items[0]);
+        Assert.True(copy.Bounds.Height > 10);
+        copy.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal("Copy 'dir' to", _app.Dialog.Title);
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_asks_while_files_are_worked_on()
+    {
+        Directory.CreateDirectory(_app.In("to"));
+        File.WriteAllText(_app.In("to/a.txt"), "old");
+        await _app.OpenAsync("dir", "a.txt");
+        _app.Press(PhysicalKey.F5);
+        _app.Dialog.Input = _app.In("to") + "/";
+        _app.Dialog.ChooseDefault();
+        await TestWindow.UntilAsync(() => _app.ViewModel.Dialogs.Current is { HasInput: false });
+
+        _app.Window.Close();
+        Assert.True(_app.Window.IsVisible);
+        Assert.Equal("Files are still being worked on", _app.Dialog.Title);
+        _app.Dialog.ChooseDefault();
+        await TestWindow.UntilAsync(() => !_app.Window.IsVisible);
+        Assert.Equal("old", File.ReadAllText(_app.In("to/a.txt")));
+    }
+
+    public void Dispose() => _app.Dispose();
+}

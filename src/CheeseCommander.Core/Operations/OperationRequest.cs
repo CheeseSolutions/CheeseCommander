@@ -36,6 +36,10 @@ public sealed record OperationRequest
     /// <summary>The name a single source gets in the target folder; null keeps its own.</summary>
     public string? NewName { get; }
 
+    /// <summary>A rename in place, or the trash: over in a moment, however large the entries are.</summary>
+    internal bool IsQuick =>
+        Kind == OperationKind.Trash || (Kind == OperationKind.Move && Sources.All(s => TargetFolder!.Equals(s.Parent)));
+
     public static OperationRequest Copy(IReadOnlyList<EntryPath> sources, EntryPath targetFolder) =>
         new(OperationKind.Copy, sources, targetFolder, null);
 

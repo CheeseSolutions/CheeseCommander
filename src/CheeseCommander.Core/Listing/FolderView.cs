@@ -99,6 +99,13 @@ public sealed class FolderView
         return false;
     }
 
+    /// <summary>Moves to the row with exactly this name, if there is one.</summary>
+    public void MoveTo(string name)
+    {
+        var row = Array.FindIndex(_rows, r => r.Name == name);
+        if (row >= 0) MoveTo(row);
+    }
+
     public void ToggleMark(int row)
     {
         if (row < 0 || row >= _rows.Length || _rows[row] == Up) return;
@@ -147,6 +154,13 @@ public sealed class FolderView
     }
 
     public void MarkAll() => MarkRange(0, _rows.Length - 1);
+
+    /// <summary>Unmarks what a command is done with.</summary>
+    public void Unmark(IEnumerable<string> names)
+    {
+        _marked.ExceptWith(names);
+        Changed?.Invoke();
+    }
 
     public void ClearMarks()
     {

@@ -63,7 +63,7 @@
       <Border DockPanel.Dock="Top" Height="28" Background="{DynamicResource Surface}"
               BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
         <DockPanel>
-          <Button Name="MenuButton" DockPanel.Dock="Right" Classes="flat small" ToolTip.Tip="Pane">
+          <Button Name="MenuButton" DockPanel.Dock="Right" Focusable="False" Classes="flat small" ToolTip.Tip="Pane">
             <cs:Icon Data="{x:Static cs:Icons.Ellipsis}" Width="14" Height="14" />
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -74,7 +74,7 @@
               </MenuFlyout>
             </Button.Flyout>
           </Button>
-          <Button Name="AddButton" DockPanel.Dock="Right" Classes="flat small" ToolTip.Tip="New tab (Ctrl+T)">
+          <Button Name="AddButton" DockPanel.Dock="Right" Focusable="False" Classes="flat small" ToolTip.Tip="New tab">
             <cs:Icon Data="{x:Static cs:Icons.Plus}" Width="14" Height="14" />
           </Button>
           <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
@@ -96,6 +96,16 @@
           <cs:Icon Name="ProblemIcon" DockPanel.Dock="Left" Data="{x:Static cs:Icons.TriangleAlert}" Width="13" Height="13" Margin="0,0,6,0"
                    Stroke="{DynamicResource Warning}" />
           <TextBlock Name="SummaryText" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+      </Border>
+      <Border Name="FilterRow" DockPanel.Dock="Bottom" IsVisible="False" Background="{DynamicResource Surface}"
+              BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="8,3">
+        <DockPanel>
+          <Button Name="ClearFilterButton" DockPanel.Dock="Right" Classes="flat small" Focusable="False" ToolTip.Tip="Show everything again (Escape)">
+            <cs:Icon Data="{x:Static cs:Icons.X}" Width="12" Height="12" />
+          </Button>
+          <TextBlock DockPanel.Dock="Left" Classes="muted" Text="Filter" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <TextBox Name="FilterBox" MinHeight="24" Padding="6,2" />
         </DockPanel>
       </Border>
       <c:FileList Name="Files" />

@@ -307,6 +307,25 @@ public sealed class FileOperationsTests : IDisposable
     }
 
     [Fact]
+    public async Task Renames_and_the_trash_do_not_wait_for_a_copy()
+    {
+        Write("from/a.txt", "a");
+        Write("from/b.txt", "b");
+        using var operations = Create(otherDisk: false);
+        var copy = operations.Enqueue(OperationRequest.Copy([At("from/a.txt")], At("to/new")));
+        copy.Pause();
+        await operations.Enqueue(OperationRequest.MoveAs(At("from/b.txt"), At("from"), "c.txt")).Finished.WaitAsync(TimeSpan.FromSeconds(20), Cancellation);
+        await operations.Enqueue(OperationRequest.Trash([At("from/c.txt")])).Finished.WaitAsync(TimeSpan.FromSeconds(20), Cancellation);
+        Assert.True(File.Exists(In("from/c.txt")));
+        Assert.Equal([In("from/c.txt")], _trash.Paths);
+
+        copy.Resume();
+        await copy.Finished.WaitAsync(TimeSpan.FromSeconds(20), Cancellation);
+        // The folder did not exist.
+        Assert.Equal("a", Read("to/new/a.txt"));
+    }
+
+    [Fact]
     public void A_name_cannot_lead_elsewhere() =>
         Assert.Throws<ArgumentException>(() => OperationRequest.MoveAs(At("from"), To, "../x"));
 

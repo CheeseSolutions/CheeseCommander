@@ -30,7 +30,7 @@ public sealed partial class PaneView : UserControl
         InitializeComponent();
     }
 
-    internal PaneView(Workspace workspace, Pane pane)
+    internal PaneView(Workspace workspace, Pane pane, MenuFlyout? rowMenu)
         : this()
     {
         _workspace = workspace;
@@ -43,7 +43,10 @@ public sealed partial class PaneView : UserControl
         PathBox.LostFocus += (_, _) => ShowPath();
         GotFocus += (_, _) => _workspace.Activate(Pane);
         Files.Opened += entry => FileOpened?.Invoke(this, entry);
-        Files.UpRequested += () => _ = Pane.Current.Browser.UpAsync();
+        Files.ContextFlyout = rowMenu;
+        FilterBox.TextChanged += (_, _) => OnFilterTyped();
+        FilterBox.KeyDown += OnFilterKeyDown;
+        ClearFilterButton.Click += (_, _) => ClearFilter();
         Pane.Changed += OnPaneChanged;
         OnPaneChanged();
         UpdateRole();
@@ -55,6 +58,22 @@ public sealed partial class PaneView : UserControl
     internal Pane Pane { get; } = null!;
 
     internal void FocusList() => Files.Focus();
+
+    internal void EditPath()
+    {
+        PathBox.Focus();
+        PathBox.SelectAll();
+    }
+
+    /// <summary>Shows the filter box, which stays as long as it filters.</summary>
+    internal void EditFilter()
+    {
+        FilterRow.IsVisible = true;
+        FilterBox.Focus();
+        FilterBox.SelectAll();
+    }
+
+    internal void UpdateSpace() => _ = ShowSpaceAsync();
 
     /// <summary>The view is not used any more.</summary>
     internal void Detach()
@@ -110,10 +129,46 @@ public sealed partial class PaneView : UserControl
 
     private void ShowPath() => PathBox.Text = _shown?.Folder.ToString();
 
+    private void OnFilterTyped()
+    {
+        if (_shown?.Browser.View is { } view && view.Filter != (FilterBox.Text ?? "")) view.SetFilter(FilterBox.Text ?? "");
+    }
+
+    private void OnFilterKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            ClearFilter();
+        }
+        else if (e.Key is Key.Enter or Key.Down)
+        {
+            FocusList();
+            if (string.IsNullOrEmpty(FilterBox.Text)) FilterRow.IsVisible = false;
+        }
+        else
+        {
+            return;
+        }
+        e.Handled = true;
+    }
+
+    private void ClearFilter()
+    {
+        FilterBox.Text = "";
+        FocusList();
+        FilterRow.IsVisible = false;
+    }
+
     private void ShowSummary()
     {
         if (_shown is not { } tab) return;
         var view = tab.Browser.View;
+        // Another folder or tab has its own filter, mostly none.
+        if ((FilterBox.Text ?? "") != view.Filter)
+        {
+            FilterBox.Text = view.Filter;
+            FilterRow.IsVisible = view.Filter.Length > 0;
+        }
         ProblemIcon.IsVisible = tab.Browser.Problem is not null;
         if (tab.Browser.Problem is { } problem)
         {

@@ -2,7 +2,10 @@ using CheeseCommander.Core.Native;
 
 namespace CheeseCommander.Core.Operations;
 
-/// <summary>Runs operations one after another in the background, so two large copies do not fight over a disk.</summary>
+/// <summary>
+/// Runs operations one after another in the background, so two large copies do not fight over a disk. Renames and the
+/// trash do not wait for them.
+/// </summary>
 public sealed class FileOperations : IDisposable
 {
     private readonly IOperationPrompts _prompts;
@@ -28,7 +31,7 @@ public sealed class FileOperations : IDisposable
     /// <summary>An operation was added or is over; raised on any thread.</summary>
     public event Action? Changed;
 
-    /// <summary>The running operation and the waiting ones, in order.</summary>
+    /// <summary>The running operations and the waiting ones, in order.</summary>
     public IReadOnlyList<Operation> Operations
     {
         get
@@ -44,11 +47,14 @@ public sealed class FileOperations : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             _operations.Add(operation);
-            if (!_working)
+            if (request.IsQuick)
+            {
+                StartThread(() => RunToEnd(operation));
+            }
+            else if (!_working)
             {
                 _working = true;
-                // Its own thread: the work blocks on the disk, on pauses and on the user's answers.
-                new Thread(Work) { IsBackground = true, Name = "File operations" }.Start();
+                StartThread(Work);
             }
         }
         Changed?.Invoke();
@@ -62,26 +68,34 @@ public sealed class FileOperations : IDisposable
         foreach (var operation in Operations) operation.Cancel();
     }
 
+    /// <summary>Its own thread: the work blocks on the disk, on pauses and on the user's answers.</summary>
+    private static void StartThread(ThreadStart work) =>
+        new Thread(work) { IsBackground = true, Name = "File operations" }.Start();
+
     private void Work()
     {
         while (true)
         {
-            Operation operation;
+            Operation? operation;
             lock (_lock)
             {
-                if (_operations.Count == 0)
+                operation = _operations.Find(o => !o.Request.IsQuick);
+                if (operation is null)
                 {
                     _working = false;
                     return;
                 }
-                operation = _operations[0];
             }
-
-            var state = Run(operation);
-            lock (_lock) _operations.Remove(operation);
-            operation.Finish(state);
-            Changed?.Invoke();
+            RunToEnd(operation);
         }
+    }
+
+    private void RunToEnd(Operation operation)
+    {
+        var state = Run(operation);
+        lock (_lock) _operations.Remove(operation);
+        operation.Finish(state);
+        Changed?.Invoke();
     }
 
     private OperationState Run(Operation operation)

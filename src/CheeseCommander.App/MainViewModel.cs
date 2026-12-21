@@ -1,8 +1,14 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Threading;
+using CheeseCommander.App.Commands;
+using CheeseCommander.App.Dialogs;
+using CheeseCommander.App.Operations;
+using CheeseCommander.App.Shortcuts;
+using CheeseCommander.Core.Commands;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
+using CheeseCommander.Core.Operations;
 using CheeseCommander.Core.Workspaces;
 using CheeseSolutions.Avalonia;
 using CheeseSolutions.Avalonia.Updates;
@@ -17,6 +23,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     private readonly CheeseTheme _theme;
     private bool _settingsOpen;
     private string? _status;
+    private bool _shortcutsOpen;
+    private bool _disposed;
 
     public MainViewModel(AppMain app, CheeseTheme theme)
     {
@@ -24,12 +32,31 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         _theme = theme;
         Updates = new UpdateBannerViewModel(AppMain.UpdaterOptions, app.Updates, this);
         MenuEntry = new DesktopEntryViewModel(LauncherEntry, typeof(MainViewModel).Assembly, Notify);
+        var files = new LocalFileSystem();
         Workspace = Workspace.Create(
-            new LocalFileSystem(),
+            files,
             action => Dispatcher.UIThread.Post(action),
             app.Settings.Settings.Layout,
             EntryPath.Local(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+        Workspace.ShowHidden = app.Settings.Settings.ShowHidden;
+        Operations = new FileOperations(Dialogs);
+        Running = new OperationsViewModel(Operations);
+        Files = new FileActions(Workspace, files, Operations, Dialogs, Notify);
+        Keymap = new Keymap(AppCommands.Create(this), app.Settings.Settings.Shortcuts);
+        Keymap.Changed += () =>
+        {
+            _app.Settings.Settings.Shortcuts = Keymap.Save();
+            _app.Settings.Save();
+            Raise(nameof(KeyBar));
+        };
+        Shortcuts = new ShortcutsViewModel(Keymap);
     }
+
+    /// <summary>The path box of the active pane should take the focus.</summary>
+    public event Action? PathRequested;
+
+    /// <summary>The quick filter of the active pane should take the focus.</summary>
+    public event Action? FilterRequested;
 
     /// <summary>
     /// The AppImage's applications-menu entry (CheeseHub R30): the text is the metainfo's and the desktop file's, through
@@ -44,6 +71,26 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
 
     /// <summary>The panes and their tabs.</summary>
     public Workspace Workspace { get; }
+
+    /// <summary>The questions on the screen.</summary>
+    public DialogQueue Dialogs { get; } = new();
+
+    public FileOperations Operations { get; }
+
+    /// <summary>The operations as the window shows them.</summary>
+    public OperationsViewModel Running { get; }
+
+    /// <summary>Copy, move, delete and so on, for the active pane.</summary>
+    public FileActions Files { get; }
+
+    /// <summary>All commands with their keys.</summary>
+    public Keymap Keymap { get; }
+
+    public ShortcutsViewModel Shortcuts { get; }
+
+    /// <summary>The buttons at the bottom of the window.</summary>
+    public IReadOnlyList<KeyBarItem> KeyBar =>
+        [.. AppCommands.Bar.Select(id => Keymap.Commands.Single(c => c.Id == id)).Select(c => new KeyBarItem(c, Keymap.KeysOf(c) is [var key, ..] ? key.ToString() : null))];
 
     public string VersionText { get; } = $"{CheeseApp.Name} {CheeseApp.Version}";
 
@@ -83,7 +130,18 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         set => Set(ref _settingsOpen, value);
     }
 
-    /// <summary>A short notice in the status bar (the updater's messages).</summary>
+    /// <summary>The page with the keyboard shortcuts, in place of the panes.</summary>
+    public bool ShortcutsOpen
+    {
+        get => _shortcutsOpen;
+        set
+        {
+            if (!value) Shortcuts.Stop();
+            Set(ref _shortcutsOpen, value);
+        }
+    }
+
+    /// <summary>A short notice in the status bar: what an operation did, the updater's messages.</summary>
     public string? Status
     {
         get => _status;
@@ -112,9 +170,61 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         }
     }
 
+    public void RequestPath() => PathRequested?.Invoke();
+
+    public void RequestFilter() => FilterRequested?.Invoke();
+
+    public void OpenShortcuts() => ShortcutsOpen = true;
+
+    public void ToggleHidden()
+    {
+        Workspace.ShowHidden = !Workspace.ShowHidden;
+        _app.Settings.Settings.ShowHidden = Workspace.ShowHidden;
+        _app.Settings.Save();
+        Notify(Workspace.ShowHidden ? "Hidden files are shown." : "Hidden files are not shown.");
+    }
+
+    /// <summary>Lets a command run on; if it fails in a way it does not expect, the user hears of it.</summary>
+    public async void Watch(Task task)
+    {
+        try
+        {
+            await task;
+        }
+#pragma warning disable CA1031 // A bug in one command must not end the app, which may be copying files.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            _app.CommandFailed(e);
+            Notify($"That did not work: {e.Message}");
+        }
+    }
+
+    /// <summary>Asks whether to stop the running operations, if there are any.</summary>
+    /// <returns>True when nothing is running any more.</returns>
+    public async Task<bool> StopOperationsAsync()
+    {
+        if (Operations.Operations is not { Count: > 0 } running) return true;
+        var stop = new DialogButton("Stop and quit", IsDefault: true, IsDanger: true);
+        var answer = await Dialogs.AskAsync(new Dialog
+        {
+            Title = "Files are still being worked on",
+            Message = "Quitting stops this. What is already done stays, and no half-copied file is left behind.",
+            Buttons = [stop, new DialogButton("Cancel")],
+        }, first: true);
+        if (answer != stop) return false;
+        Operations.Dispose();
+        await Task.WhenAll(running.Select(o => o.Finished));
+        return true;
+    }
+
     /// <summary>Keeps the layout for the next start.</summary>
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        Running.Dispose();
+        Operations.Dispose();
         _app.Settings.Settings.Layout = Workspace.Save();
         _app.Settings.Save();
         Workspace.Dispose();

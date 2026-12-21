@@ -1,0 +1,49 @@
+using Avalonia.Controls;
+using CheeseCommander.Core.Commands;
+
+namespace CheeseCommander.App.Commands;
+
+/// <summary>Menus made from the commands. They follow changes of the keys.</summary>
+internal static class CommandMenu
+{
+    /// <summary>All commands, one submenu per group.</summary>
+    public static MenuFlyout All(Keymap keymap) => Create(keymap, menu =>
+    {
+        foreach (var group in keymap.Commands.GroupBy(c => c.Group))
+        {
+            var item = new MenuItem { Header = group.Key };
+            foreach (var command in group) item.Items.Add(Item(keymap, command));
+            menu.Items.Add(item);
+        }
+    });
+
+    /// <summary>What can be done with the rows of a list.</summary>
+    public static MenuFlyout ForRows(Keymap keymap) => Create(keymap, menu =>
+    {
+        foreach (var command in keymap.Commands.Where(c => c.Group == "Files")) menu.Items.Add(Item(keymap, command));
+    });
+
+    private static MenuFlyout Create(Keymap keymap, Action<MenuFlyout> fill)
+    {
+        var menu = new MenuFlyout();
+        fill(menu);
+        // Not when it opens: its size is taken before that.
+        keymap.Changed += () =>
+        {
+            menu.Items.Clear();
+            fill(menu);
+        };
+        return menu;
+    }
+
+    private static MenuItem Item(Keymap keymap, Command command)
+    {
+        var item = new MenuItem
+        {
+            Header = command.Name,
+            InputGesture = keymap.KeysOf(command) is [var key, ..] ? KeyNames.ToGesture(key) : null,
+        };
+        item.Click += (_, _) => command.Run();
+        return item;
+    }
+}

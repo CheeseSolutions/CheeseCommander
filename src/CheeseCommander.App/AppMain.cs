@@ -56,6 +56,8 @@ internal sealed partial class AppMain : IDisposable
         return app;
     }
 
+    /// <summary>Records a command that failed unexpectedly.</summary>
+    public void CommandFailed(Exception problem) => Log.CommandFailed(_log, problem);
 
     public void Dispose()
     {
@@ -71,5 +73,7 @@ internal sealed partial class AppMain : IDisposable
         [LoggerMessage(Level = LogLevel.Warning, Message = "Settings could not be read and start from the defaults: {Problem}")]
         public static partial void SettingsReset(ILogger log, string problem);
 
+        [LoggerMessage(Level = LogLevel.Error, Message = "A command failed")]
+        public static partial void CommandFailed(ILogger log, Exception problem);
     }
 }
