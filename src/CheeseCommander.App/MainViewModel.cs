@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Threading;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
+using CheeseCommander.Core.Workspaces;
 using CheeseSolutions.Avalonia;
 using CheeseSolutions.Avalonia.Updates;
 using CheeseSolutions.Platform;
@@ -23,11 +24,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         _theme = theme;
         Updates = new UpdateBannerViewModel(AppMain.UpdaterOptions, app.Updates, this);
         MenuEntry = new DesktopEntryViewModel(LauncherEntry, typeof(MainViewModel).Assembly, Notify);
-        Browser.Changed += () =>
-        {
-            Raise(nameof(FolderText));
-            Status = Browser.Problem;
-        };
+        Workspace = Workspace.Create(
+            new LocalFileSystem(),
+            action => Dispatcher.UIThread.Post(action),
+            app.Settings.Settings.Layout,
+            EntryPath.Local(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
     }
 
     /// <summary>
@@ -41,9 +42,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
 
     public string Title { get; } = CheeseApp.Name;
 
-    public FolderBrowser Browser { get; } = new(new LocalFileSystem(), action => Dispatcher.UIThread.Post(action));
-
-    public string FolderText => Browser.Folder?.ToString() ?? "";
+    /// <summary>The panes and their tabs.</summary>
+    public Workspace Workspace { get; }
 
     public string VersionText { get; } = $"{CheeseApp.Name} {CheeseApp.Version}";
 
@@ -94,16 +94,17 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     public Func<string, Task<bool>>? OpenFile { get; set; }
 
     /// <summary>Goes into a folder, or opens a file.</summary>
-    public async Task OpenEntryAsync(FileEntry entry)
+    public async Task OpenEntryAsync(Pane pane, FileEntry entry)
     {
-        if (Browser.Folder is not { } folder) return;
+        var browser = pane.Current.Browser;
+        if (browser.Folder is not { } folder) return;
         if (entry == FolderView.Up)
         {
-            await Browser.UpAsync();
+            await browser.UpAsync();
         }
         else if (entry.IsFolder)
         {
-            await Browser.OpenAsync(folder.Child(entry.Name));
+            await browser.OpenAsync(folder.Child(entry.Name));
         }
         else if (OpenFile is { } open && !await open(folder.Child(entry.Name).Path))
         {
@@ -111,7 +112,13 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         }
     }
 
-    public void Dispose() => Browser.Dispose();
+    /// <summary>Keeps the layout for the next start.</summary>
+    public void Dispose()
+    {
+        _app.Settings.Settings.Layout = Workspace.Save();
+        _app.Settings.Save();
+        Workspace.Dispose();
+    }
 
     /// <summary>Opens a web page; the window sets it (its launcher).</summary>
     public Func<string, Task>? OpenUrl { get; set; }

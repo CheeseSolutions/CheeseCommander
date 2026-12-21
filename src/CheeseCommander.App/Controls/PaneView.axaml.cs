@@ -1,0 +1,277 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using CheeseCommander.Core.Files;
+using CheeseCommander.Core.Listing;
+using CheeseCommander.Core.Workspaces;
+using CheeseSolutions.Avalonia;
+
+namespace CheeseCommander.App.Controls;
+
+/// <summary>A <see cref="Pane"/>: its tabs, the path, the file list and a summary line.</summary>
+public sealed partial class PaneView : UserControl
+{
+    private const double DragDistance = 6;
+
+    private readonly Workspace _workspace = null!;
+    private FolderTab? _shown;
+    private DiskSpace? _space;
+    private (FolderTab Tab, Point Start)? _pressed;
+    private PaneView? _drop;
+
+    /// <summary>For the previewer.</summary>
+    public PaneView()
+    {
+        InitializeComponent();
+    }
+
+    internal PaneView(Workspace workspace, Pane pane)
+        : this()
+    {
+        _workspace = workspace;
+        Pane = pane;
+        AddButton.Click += (_, _) => _workspace.AddTab(Pane);
+        SplitRightItem.Click += (_, _) => _workspace.Split(Pane, down: false);
+        SplitDownItem.Click += (_, _) => _workspace.Split(Pane, down: true);
+        ClosePaneItem.Click += (_, _) => _workspace.Close(Pane);
+        PathBox.KeyDown += OnPathKeyDown;
+        PathBox.LostFocus += (_, _) => ShowPath();
+        GotFocus += (_, _) => _workspace.Activate(Pane);
+        Files.Opened += entry => FileOpened?.Invoke(this, entry);
+        Files.UpRequested += () => _ = Pane.Current.Browser.UpAsync();
+        Pane.Changed += OnPaneChanged;
+        OnPaneChanged();
+        UpdateRole();
+    }
+
+    /// <summary>Enter or a double click on a row of the list.</summary>
+    internal event Action<PaneView, FileEntry>? FileOpened;
+
+    internal Pane Pane { get; } = null!;
+
+    internal void FocusList() => Files.Focus();
+
+    /// <summary>The view is not used any more.</summary>
+    internal void Detach()
+    {
+        Pane.Changed -= OnPaneChanged;
+        Show(null);
+        Files.View = null;
+    }
+
+    /// <summary>Shows whether the pane is the active one or the target.</summary>
+    internal void UpdateRole()
+    {
+        Classes.Set("active", _workspace.Active == Pane);
+        // With two panes it is always the other one.
+        TargetText.IsVisible = _workspace.Target == Pane && _workspace.Panes.Skip(2).Any();
+        ClosePaneItem.IsEnabled = _workspace.Target is not null;
+    }
+
+    private void OnPaneChanged()
+    {
+        Show(Pane.Current);
+        BuildTabs();
+    }
+
+    private void Show(FolderTab? tab)
+    {
+        if (tab == _shown) return;
+        if (_shown is not null)
+        {
+            _shown.Browser.Changed -= OnFolderChanged;
+            _shown.Browser.View.Changed -= ShowSummary;
+        }
+        _shown = tab;
+        if (tab is null) return;
+
+        tab.Browser.Changed += OnFolderChanged;
+        tab.Browser.View.Changed += ShowSummary;
+        Files.View = tab.Browser.View;
+        _space = null;
+        ShowPath();
+        ShowSummary();
+        _ = tab.EnsureOpenAsync();
+        _ = ShowSpaceAsync();
+    }
+
+    private void OnFolderChanged()
+    {
+        ShowPath();
+        ShowSummary();
+        BuildTabs();
+        _ = ShowSpaceAsync();
+    }
+
+    private void ShowPath() => PathBox.Text = _shown?.Folder.ToString();
+
+    private void ShowSummary()
+    {
+        if (_shown is not { } tab) return;
+        var view = tab.Browser.View;
+        ProblemIcon.IsVisible = tab.Browser.Problem is not null;
+        if (tab.Browser.Problem is { } problem)
+        {
+            SummaryText.Text = problem;
+        }
+        else if (view.MarkedCount > 0)
+        {
+            SummaryText.Text = $"{view.MarkedCount} marked, {SizeText.Format(view.Targets.Sum(e => e.Size ?? 0))}";
+        }
+        else
+        {
+            var count = view.Rows.Count - (view.Rows.Count > 0 && view.Rows[0] == FolderView.Up ? 1 : 0);
+            SummaryText.Text = count == 1 ? "1 item" : $"{count} items";
+        }
+        SpaceText.Text = _space is null ? "" : $"{SizeText.Format(_space.Free)} free of {SizeText.Format(_space.Total)}";
+    }
+
+    private async Task ShowSpaceAsync()
+    {
+        if (_shown is not { } tab) return;
+        var space = await _workspace.SpaceAsync(tab.Folder);
+        if (tab != _shown) return;
+        _space = space;
+        ShowSummary();
+    }
+
+    private void OnPathKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            ShowPath();
+            FocusList();
+        }
+        else if (e.Key == Key.Enter)
+        {
+            _ = GoToAsync(PathBox.Text ?? "");
+        }
+        else
+        {
+            return;
+        }
+        e.Handled = true;
+    }
+
+    private async Task GoToAsync(string text)
+    {
+        var browser = Pane.Current.Browser;
+        if (PathInput.Resolve(text, Pane.Current.Folder) is not { } path)
+        {
+            ShowPath();
+            return;
+        }
+        // A file's path leads to the file in its folder.
+        var opened = path.Container is null && File.Exists(path.Path) && path.Parent is { } parent
+            ? await browser.OpenAsync(parent, path.Name)
+            : await browser.OpenAsync(path);
+        if (opened) FocusList();
+    }
+
+    private void BuildTabs()
+    {
+        // A drag holds on to its tab's header.
+        if (_pressed is not null) return;
+        TabStrip.Children.Clear();
+        foreach (var tab in Pane.Tabs)
+        {
+            var close = new Button
+            {
+                Classes = { "flat", "small" },
+                Width = 18,
+                Height = 18,
+                Margin = new Thickness(4, 0, 0, 0),
+                Focusable = false,
+                Content = new Icon { Data = Icons.X, Width = 11, Height = 11 },
+            };
+            close.Click += (_, _) => _workspace.CloseTab(Pane, tab);
+            DockPanel.SetDock(close, Dock.Right);
+            var header = new Border
+            {
+                Classes = { "tab" },
+                Tag = tab,
+                Child = new DockPanel
+                {
+                    Children =
+                    {
+                        close,
+                        new TextBlock { Text = tab.Folder.Name, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis },
+                    },
+                },
+            };
+            header.Classes.Set("current", tab == Pane.Current);
+            ToolTip.SetTip(header, tab.Folder.ToString());
+            header.PointerPressed += (_, e) => OnTabPressed(tab, header, e);
+            header.PointerMoved += (_, e) => OnTabDragged(e);
+            header.PointerReleased += (_, e) => OnTabReleased(e);
+            header.PointerCaptureLost += (_, _) => EndDrag();
+            TabStrip.Children.Add(header);
+        }
+    }
+
+    private void OnTabPressed(FolderTab tab, Border header, PointerPressedEventArgs e)
+    {
+        var button = e.GetCurrentPoint(this).Properties;
+        e.Handled = true;
+        if (button.IsMiddleButtonPressed)
+        {
+            _workspace.CloseTab(Pane, tab);
+        }
+        else if (button.IsLeftButtonPressed)
+        {
+            Pane.Show(tab);
+            FocusList();
+            // Showing it built new headers.
+            var current = TabStrip.Children.FirstOrDefault(c => c.Tag == tab) ?? header;
+            // In this order: the old header loses the pointer here, which ends a drag.
+            e.Pointer.Capture(current);
+            _pressed = (tab, e.GetPosition(null));
+        }
+    }
+
+    private void OnTabDragged(PointerEventArgs e)
+    {
+        if (_pressed is not { } pressed) return;
+        var position = e.GetPosition(null);
+        if (_drop is null && Point.Distance(position, pressed.Start) < DragDistance) return;
+        SetDrop(PaneAt(position));
+        Cursor = new Cursor(_drop is null ? StandardCursorType.No : StandardCursorType.DragMove);
+    }
+
+    private void OnTabReleased(PointerReleasedEventArgs e)
+    {
+        var (pressed, drop) = (_pressed, _drop);
+        EndDrag();
+        e.Pointer.Capture(null);
+        if (pressed is not { } from || drop is null) return;
+        _workspace.MoveTab(Pane, from.Tab, drop.Pane, drop.TabIndexAt(e.GetPosition(drop.TabStrip)));
+    }
+
+    private void EndDrag()
+    {
+        if (_pressed is null) return;
+        _pressed = null;
+        SetDrop(null);
+        Cursor = null;
+        BuildTabs();
+    }
+
+    private void SetDrop(PaneView? pane)
+    {
+        if (pane == _drop) return;
+        _drop?.Classes.Remove("drop");
+        _drop = pane;
+        _drop?.Classes.Add("drop");
+    }
+
+    private PaneView? PaneAt(Point position) =>
+        TopLevel.GetTopLevel(this)?.InputHitTest(position) is Visual hit ? hit.FindAncestorOfType<PaneView>(includeSelf: true) : null;
+
+    /// <summary>Over the tabs, the gap nearest to the pointer; over the list, the end.</summary>
+    private int TabIndexAt(Point position)
+    {
+        if (position.Y > TabStrip.Bounds.Height) return Pane.Tabs.Count;
+        return TabStrip.Children.Count(header => header.Bounds.Center.X < position.X);
+    }
+}

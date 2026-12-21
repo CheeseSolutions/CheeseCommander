@@ -41,6 +41,25 @@ public sealed class FolderBrowserTests : IDisposable
     }
 
     [Fact]
+    public async Task Goes_back_and_forward()
+    {
+        await _browser.OpenAsync(Home);
+        await _browser.OpenAsync(Home.Child("music"));
+        Assert.True(await _browser.BackAsync());
+        Assert.Equal(Home, _browser.Folder);
+        Assert.Equal("music", _browser.View.Current!.Name);
+        Assert.False(_browser.CanGoBack);
+        Assert.True(await _browser.ForwardAsync());
+        Assert.Equal(Home.Child("music"), _browser.Folder);
+
+        await _browser.BackAsync();
+        _files.Folders.Remove(Home.Child("music"));
+        Assert.False(await _browser.ForwardAsync());
+        Assert.Equal(Home, _browser.Folder);
+        Assert.False(_browser.CanGoForward);
+    }
+
+    [Fact]
     public async Task The_last_request_wins()
     {
         var slow = new TaskCompletionSource();
@@ -72,38 +91,5 @@ public sealed class FolderBrowserTests : IDisposable
     {
         _browser.Dispose();
         Assert.Equal(0, _files.Watches);
-    }
-
-    private sealed class FakeFiles : IFileSystem
-    {
-        public Dictionary<EntryPath, string[]> Folders { get; } = [];
-
-        public Dictionary<EntryPath, Task> Delays { get; } = [];
-
-        public Action? Changed { get; private set; }
-
-        public int Watches { get; private set; }
-
-        public async Task<IReadOnlyList<FileEntry>> ListAsync(EntryPath folder, CancellationToken cancellationToken = default)
-        {
-            if (Delays.TryGetValue(folder, out var delay)) await delay;
-            return Folders.TryGetValue(folder, out var names)
-                ? [.. names.Select(n => new FileEntry { Name = n })]
-                : throw new DirectoryNotFoundException($"{folder} is gone.");
-        }
-
-        public IDisposable? Watch(EntryPath folder, Action changed)
-        {
-            Changed = changed;
-            Watches++;
-            return new Watcher(() => Watches--);
-        }
-
-        public Task CreateFolderAsync(EntryPath folder) => throw new NotSupportedException();
-    }
-
-    private sealed class Watcher(Action stop) : IDisposable
-    {
-        public void Dispose() => stop();
     }
 }

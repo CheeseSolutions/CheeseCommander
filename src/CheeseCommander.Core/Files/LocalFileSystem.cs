@@ -40,6 +40,24 @@ public sealed class LocalFileSystem : IFileSystem
         });
     }
 
+    public Task<DiskSpace?> SpaceAsync(EntryPath folder)
+    {
+        var path = LocalPath(folder);
+        return Task.Run(() =>
+        {
+            try
+            {
+                var drive = new DriveInfo(path);
+                return new DiskSpace(drive.AvailableFreeSpace, drive.TotalSize);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                // Windows: a network folder has no drive letter.
+                return null;
+            }
+        });
+    }
+
     public IDisposable? Watch(EntryPath folder, Action changed) => FolderWatcher.TryStart(LocalPath(folder), changed);
 
     private static string LocalPath(EntryPath path) =>

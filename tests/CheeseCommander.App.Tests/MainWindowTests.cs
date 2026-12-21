@@ -44,18 +44,20 @@ public sealed class MainWindowTests : IDisposable
             return Task.FromResult(false);
         };
 
-        await viewModel.Browser.OpenAsync(EntryPath.Local(_home));
-        await viewModel.OpenEntryAsync(viewModel.Browser.View.Rows.Single(r => r.Name == "dir"));
-        Assert.Equal(Path.Combine(_home, "dir"), viewModel.FolderText);
-        await viewModel.OpenEntryAsync(viewModel.Browser.View.Rows.Single(r => r.Name == "a.txt"));
+        var pane = viewModel.Workspace.Active;
+        var browser = pane.Current.Browser;
+        await browser.OpenAsync(EntryPath.Local(_home));
+        await viewModel.OpenEntryAsync(pane, browser.View.Rows.Single(r => r.Name == "dir"));
+        Assert.Equal(Path.Combine(_home, "dir"), browser.Folder!.Path);
+        await viewModel.OpenEntryAsync(pane, browser.View.Rows.Single(r => r.Name == "a.txt"));
         Assert.Equal(Path.Combine(_home, "dir", "a.txt"), opened);
         Assert.Contains("could not be opened", viewModel.Status, StringComparison.Ordinal);
-        await viewModel.OpenEntryAsync(FolderView.Up);
-        Assert.Equal(_home, viewModel.FolderText);
+        await viewModel.OpenEntryAsync(pane, FolderView.Up);
+        Assert.Equal(_home, browser.Folder!.Path);
     }
 
     [AvaloniaFact]
-    public void Keeps_the_theme_and_the_window_placement()
+    public void Keeps_the_theme_the_window_placement_and_the_layout()
     {
         using (var app = AppMain.Start(Paths, new NoUpdateService()))
         {
@@ -65,6 +67,7 @@ public sealed class MainWindowTests : IDisposable
             viewModel.SettingsOpen = true;
             Assert.True(window.FindControl<Border>("SettingsPanel")!.IsVisible);
 
+            viewModel.Workspace.Split(viewModel.Workspace.Active, down: true);
             viewModel.SelectedTheme = "Light";
             Assert.Equal("Light", CurrentApp.Themes.Choice);
             window.Close();
@@ -73,6 +76,8 @@ public sealed class MainWindowTests : IDisposable
         using var again = AppMain.Start(Paths, new NoUpdateService());
         Assert.Equal("Light", again.Settings.Settings.Theme);
         Assert.NotNull(again.Settings.Settings.Window);
+        using var restored = new MainViewModel(again, CurrentApp.Themes);
+        Assert.Equal(3, restored.Workspace.Panes.Count());
     }
 
     [AvaloniaFact]
