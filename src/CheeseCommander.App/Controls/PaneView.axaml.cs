@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
+using CheeseCommander.App.Operations;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
 using CheeseCommander.Core.Workspaces;
@@ -44,6 +45,11 @@ public sealed partial class PaneView : UserControl
         GotFocus += (_, _) => _workspace.Activate(Pane);
         Files.Opened += entry => FileOpened?.Invoke(this, entry);
         Files.ContextFlyout = rowMenu;
+        Files.DragStarted += OnDragStarted;
+        DragDrop.SetAllowDrop(Files, true);
+        DragDrop.AddDragOverHandler(Files, OnFilesDraggedOver);
+        DragDrop.AddDragLeaveHandler(Files, (_, _) => Files.DropRow = null);
+        DragDrop.AddDropHandler(Files, OnFilesDropped);
         FilterBox.TextChanged += (_, _) => OnFilterTyped();
         FilterBox.KeyDown += OnFilterKeyDown;
         ClearFilterButton.Click += (_, _) => ClearFilter();
@@ -54,6 +60,9 @@ public sealed partial class PaneView : UserControl
 
     /// <summary>Enter or a double click on a row of the list.</summary>
     internal event Action<PaneView, FileEntry>? FileOpened;
+
+    /// <summary>Files were dropped into a folder, to copy or (true) to move them.</summary>
+    internal event Action<IReadOnlyList<string>, EntryPath, bool>? Dropped;
 
     internal Pane Pane { get; } = null!;
 
@@ -128,6 +137,53 @@ public sealed partial class PaneView : UserControl
     }
 
     private void ShowPath() => PathBox.Text = _shown?.Folder.ToString();
+
+    private async void OnDragStarted(PointerPressedEventArgs pressed, IReadOnlyList<FileEntry> entries)
+    {
+        if (Pane.Current.Browser.Folder is not { Container: null } folder || TopLevel.GetTopLevel(this) is not { } window) return;
+        var (data, count) = await FileTransfer.CreateAsync(window, [.. entries.Select(e => folder.Child(e.Name).Path)]);
+        // Whoever takes the files copies or moves them; there is nothing left to do here.
+        if (count > 0) await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy | DragDropEffects.Move);
+    }
+
+    private void OnFilesDraggedOver(object? sender, DragEventArgs e)
+    {
+        var target = DropTarget(e);
+        e.DragEffects = target is null ? DragDropEffects.None : Moves(e) ? DragDropEffects.Move : DragDropEffects.Copy;
+        // Null is no place at all; -1 is the folder that is shown.
+        Files.DropRow = target?.Row;
+        e.Handled = true;
+    }
+
+    private void OnFilesDropped(object? sender, DragEventArgs e)
+    {
+        Files.DropRow = null;
+        e.Handled = true;
+        if (DropTarget(e) is not { } target) return;
+        Dropped?.Invoke(FileTransfer.LocalPaths(e.DataTransfer.TryGetFiles()), target.Folder, Moves(e));
+    }
+
+    /// <summary>Copying is the default, as it can be undone more easily; Shift moves.</summary>
+    private static bool Moves(DragEventArgs e) =>
+        e.DragEffects.HasFlag(DragDropEffects.Move) && (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || !e.DragEffects.HasFlag(DragDropEffects.Copy));
+
+    /// <summary>The folder under the pointer, or the one the list shows; null when the files are there already.</summary>
+    private (EntryPath Folder, int Row)? DropTarget(DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(DataFormat.File) || Pane.Current.Browser.Folder is not { Container: null } shown) return null;
+        var row = Files.RowAt(e.GetPosition(Files));
+        var folder = shown;
+        if (row >= 0 && Files.View!.Rows[row] is { IsFolder: true } entry)
+        {
+            folder = entry == FolderView.Up ? shown.Parent! : shown.Child(entry.Name);
+        }
+        else
+        {
+            row = -1;
+        }
+        var paths = FileTransfer.LocalPaths(e.DataTransfer.TryGetFiles()).Select(EntryPath.Local).ToList();
+        return paths.Count == 0 || paths.Exists(p => p.Equals(folder)) || paths.TrueForAll(p => folder.Equals(p.Parent)) ? null : (folder, row);
+    }
 
     private void OnFilterTyped()
     {

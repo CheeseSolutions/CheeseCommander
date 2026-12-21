@@ -12,14 +12,14 @@ public sealed record Shortcut(string Key, bool Ctrl = false, bool Alt = false, b
     private const string AltPrefix = "Alt+";
     private const string ShiftPrefix = "Shift+";
 
-    /// <summary>Keys the file list needs for itself, with and without Shift.</summary>
+    /// <summary>Keys the file list needs for itself, with and without Shift; only Shift+Insert is free.</summary>
     private static readonly HashSet<string> ListKeys =
         ["Up", "Down", "PageUp", "PageDown", "Home", "End", "Enter", "Space", "Insert", "Escape"];
 
     /// <summary>Why a command cannot have this shortcut; null when it can.</summary>
     public string? Problem =>
         Ctrl || Alt ? null
-        : ListKeys.Contains(Key) ? $"{this} always belongs to the file list."
+        : ListKeys.Contains(Key) && !(Shift && Key == "Insert") ? $"{this} always belongs to the file list."
         : Key.Length == 1 ? "Letters and signs jump to a name in the list. Add Ctrl or Alt."
         : null;
 

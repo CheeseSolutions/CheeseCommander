@@ -36,6 +36,8 @@ public sealed partial class MainWindow : Window
         MenuButton.Flyout = CommandMenu.All(viewModel.Keymap);
         WorkspaceView.RowMenu = CommandMenu.ForRows(viewModel.Keymap);
         WorkspaceView.Workspace = viewModel.Workspace;
+        viewModel.Files.Owner = this;
+        WorkspaceView.Dropped += (paths, folder, move) => viewModel.Watch(viewModel.Files.PutAsync(paths, folder, move));
         viewModel.PathRequested += WorkspaceView.EditPath;
         viewModel.FilterRequested += WorkspaceView.EditFilter;
         viewModel.Files.Changed += WorkspaceView.UpdateSpace;

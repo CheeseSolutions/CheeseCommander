@@ -19,6 +19,9 @@ public sealed class WorkspaceView : Decorator
     /// <summary>Enter or a double click on a row.</summary>
     internal event Action<Pane, FileEntry>? Opened;
 
+    /// <summary>Files were dropped into a folder, to copy or (true) to move them.</summary>
+    internal event Action<IReadOnlyList<string>, EntryPath, bool>? Dropped;
+
     /// <summary>The menu of the lists' rows; set before <see cref="Workspace"/>.</summary>
     internal MenuFlyout? RowMenu { get; set; }
 
@@ -76,6 +79,7 @@ public sealed class WorkspaceView : Decorator
             {
                 view = new PaneView(_workspace!, pane, RowMenu);
                 view.FileOpened += (sender, entry) => Opened?.Invoke(sender.Pane, entry);
+                view.Dropped += (paths, folder, move) => Dropped?.Invoke(paths, folder, move);
                 _panes.Add(pane, view);
             }
             return view;

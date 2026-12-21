@@ -28,6 +28,8 @@ public sealed class KeymapTests
     [InlineData("Shift+A", false)]
     [InlineData("Enter", false)]
     [InlineData("Shift+Down", false)]
+    [InlineData("Insert", false)]
+    [InlineData("Shift+Insert", true)]
     [InlineData("Ctrl+A", true)]
     [InlineData("Alt+Down", true)]
     [InlineData("Num +", true)]
