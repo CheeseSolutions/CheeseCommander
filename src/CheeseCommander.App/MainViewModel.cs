@@ -33,8 +33,6 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost
 
     public string Title { get; } = CheeseApp.Name;
 
-    public string Greeting { get; } = Core.Greeting.For("");
-
     public string VersionText { get; } = $"{CheeseApp.Name} {CheeseApp.Version}";
 
     /// <summary>The update banner, What's new and the update settings (CheeseSolutions.Avalonia).</summary>

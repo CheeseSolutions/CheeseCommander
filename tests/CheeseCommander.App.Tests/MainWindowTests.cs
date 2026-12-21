@@ -23,7 +23,7 @@ public sealed class MainWindowTests : IDisposable
         var window = new MainWindow(app, new MainViewModel(app, CurrentApp.Themes));
         window.Show();
 
-        Assert.Equal("Hello from CheeseCommander.", window.FindControl<TextBlock>("Placeholder")!.Text);
+        Assert.Equal("No folder is open.", window.FindControl<TextBlock>("Placeholder")!.Text);
         Assert.False(window.GetVisualDescendants().OfType<UpdateBanner>().Single().IsVisible);
         Assert.False(window.FindControl<Border>("SettingsPanel")!.IsVisible);
         window.Close();
