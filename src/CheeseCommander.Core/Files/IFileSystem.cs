@@ -16,6 +16,11 @@ public interface IFileSystem
     /// <exception cref="UnauthorizedAccessException">The user may not write here.</exception>
     Task CreateFolderAsync(EntryPath folder);
 
+    /// <summary>Opens a file for reading, from any place in it.</summary>
+    /// <exception cref="IOException">It does not exist, is in use, or is a pipe or device.</exception>
+    /// <exception cref="UnauthorizedAccessException">The user may not read it.</exception>
+    Task<Stream> OpenReadAsync(EntryPath file);
+
     /// <summary>The space on the disk a folder is on; null when it is not known.</summary>
     Task<DiskSpace?> SpaceAsync(EntryPath folder);
 

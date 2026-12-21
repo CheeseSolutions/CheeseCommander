@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cs="using:CheeseSolutions.Avalonia"
+             xmlns:s="using:CheeseCommander.App.Search"
+             x:Class="CheeseCommander.App.Search.SearchView"
+             x:DataType="s:SearchViewModel"
+             Background="{DynamicResource Background}">
+  <DockPanel Margin="20,16">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Button Name="CloseButton" DockPanel.Dock="Right" Classes="flat" ToolTip.Tip="Close (Escape)">
+        <cs:Icon Data="{x:Static cs:Icons.X}" Width="16" Height="16" />
+      </Button>
+      <TextBlock Classes="heading" Text="Search" VerticalAlignment="Center" />
+      <TextBlock Classes="muted" Text="{Binding FolderText}" VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,*,Auto" ColumnSpacing="8">
+      <TextBlock Text="Name" VerticalAlignment="Center" />
+      <TextBox Grid.Column="1" Name="NamesBox" Text="{Binding Names}" PlaceholderText="Part of a name, or *.jpg; *.png" />
+      <TextBlock Grid.Column="2" Text="Containing" VerticalAlignment="Center" Margin="8,0,0,0" />
+      <TextBox Grid.Column="3" Name="ContentBox" Text="{Binding Text}" PlaceholderText="Text in the file" />
+      <Button Grid.Column="4" Name="SearchButton" Classes="primary" Content="{Binding ActionText}" Command="{Binding ToggleAsync}" MinWidth="80" HorizontalContentAlignment="Center" />
+    </Grid>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="20" Margin="0,8">
+      <CheckBox Content="Match case in the text" IsChecked="{Binding MatchCase}" />
+      <CheckBox Content="Hidden files too" IsChecked="{Binding IncludeHidden}" />
+    </StackPanel>
+    <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Classes="muted" Text="{Binding Status}" Margin="0,8,0,0" />
+    <ListBox Name="HitList" ItemsSource="{Binding Hits}" Background="Transparent">
+      <ListBox.Styles>
+        <Style Selector="ListBoxItem">
+          <Setter Property="Padding" Value="8,3" />
+        </Style>
+        <Style Selector="ListBoxItem:selected TextBlock.muted">
+          <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        </Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="s:SearchRow">
+          <Grid ColumnDefinitions="Auto,2*,3*,80" ColumnSpacing="8">
+            <cs:Icon Data="{Binding Glyph}" Width="15" Height="15" />
+            <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Folder}" TextTrimming="PathSegmentEllipsis" />
+            <TextBlock Grid.Column="3" Classes="muted" Text="{Binding Size}" TextAlignment="Right" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

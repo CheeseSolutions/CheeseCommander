@@ -6,6 +6,7 @@
         xmlns:cmd="using:CheeseCommander.App.Commands"
         xmlns:d="using:CheeseCommander.App.Dialogs"
         xmlns:o="using:CheeseCommander.App.Operations"
+        xmlns:f="using:CheeseCommander.App.Search"
         xmlns:s="using:CheeseCommander.App.Shortcuts"
         xmlns:local="using:CheeseCommander.App"
         x:Class="CheeseCommander.App.MainWindow"
@@ -117,6 +118,7 @@
 
         <Panel>
           <c:WorkspaceView Name="WorkspaceView" />
+          <f:SearchView Name="SearchView" DataContext="{Binding Search}" IsVisible="False" />
           <s:ShortcutsView Name="ShortcutsView" DataContext="{Binding Shortcuts}" IsVisible="False" />
         </Panel>
       </DockPanel>

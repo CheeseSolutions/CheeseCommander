@@ -30,6 +30,8 @@ internal sealed class FakeFiles : IFileSystem
         return new Watcher(() => Watches--);
     }
 
+    public Task<Stream> OpenReadAsync(EntryPath file) => throw new NotSupportedException();
+
     public Task CreateFolderAsync(EntryPath folder) => throw new NotSupportedException();
 }
 

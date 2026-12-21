@@ -1,4 +1,5 @@
 using System.IO.Enumeration;
+using CheeseCommander.Core.Native;
 
 namespace CheeseCommander.Core.Files;
 
@@ -37,6 +38,18 @@ public sealed class LocalFileSystem : IFileSystem
             // .NET takes an existing folder for a success.
             if (Path.Exists(path)) throw new IOException($"'{folder.Name}' already exists.");
             Directory.CreateDirectory(path);
+        });
+    }
+
+    public Task<Stream> OpenReadAsync(EntryPath file)
+    {
+        var path = LocalPath(file);
+        return Task.Run<Stream>(() =>
+        {
+            // Opening a pipe waits for its other end.
+            if (!OperatingSystem.IsWindows() && File.Exists(path) && !Unix.IsRegularFile(path)) throw new IOException($"'{file.Name}' is not a regular file.");
+            // Others may go on writing to it, or delete it.
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, useAsync: false);
         });
     }
 

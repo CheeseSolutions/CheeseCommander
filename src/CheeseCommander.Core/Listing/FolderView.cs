@@ -1,4 +1,3 @@
-using System.IO.Enumeration;
 using CheeseCommander.Core.Files;
 
 namespace CheeseCommander.Core.Listing;
@@ -127,10 +126,10 @@ public sealed class FolderView
     /// <summary>Marks, or unmarks, the files whose names match one of the masks, such as <c>*.jpg;*.png</c>.</summary>
     public void MarkFiles(string masks, bool mark)
     {
-        var parts = masks.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var names = new NameMasks(masks);
         foreach (var row in _rows)
         {
-            if (row.IsFolder || !parts.Any(mask => FileSystemName.MatchesSimpleExpression(mask, row.Name))) continue;
+            if (row.IsFolder || !names.Match(row.Name)) continue;
             if (mark)
             {
                 _marked.Add(row.Name);

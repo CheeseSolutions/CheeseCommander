@@ -7,20 +7,21 @@ namespace CheeseCommander.App.Commands;
 internal static class CommandMenu
 {
     /// <summary>All commands, one submenu per group.</summary>
-    public static MenuFlyout All(Keymap keymap) => Create(keymap, menu =>
+    /// <param name="run">Runs the chosen one.</param>
+    public static MenuFlyout All(Keymap keymap, Action<Command> run) => Create(keymap, menu =>
     {
         foreach (var group in keymap.Commands.GroupBy(c => c.Group))
         {
             var item = new MenuItem { Header = group.Key };
-            foreach (var command in group) item.Items.Add(Item(keymap, command));
+            foreach (var command in group) item.Items.Add(Item(keymap, command, run));
             menu.Items.Add(item);
         }
     });
 
     /// <summary>What can be done with the rows of a list.</summary>
-    public static MenuFlyout ForRows(Keymap keymap) => Create(keymap, menu =>
+    public static MenuFlyout ForRows(Keymap keymap, Action<Command> run) => Create(keymap, menu =>
     {
-        foreach (var command in keymap.Commands.Where(c => c.Group == "Files")) menu.Items.Add(Item(keymap, command));
+        foreach (var command in keymap.Commands.Where(c => c.Group == "Files")) menu.Items.Add(Item(keymap, command, run));
     });
 
     private static MenuFlyout Create(Keymap keymap, Action<MenuFlyout> fill)
@@ -36,14 +37,14 @@ internal static class CommandMenu
         return menu;
     }
 
-    private static MenuItem Item(Keymap keymap, Command command)
+    private static MenuItem Item(Keymap keymap, Command command, Action<Command> run)
     {
         var item = new MenuItem
         {
             Header = command.Name,
             InputGesture = keymap.KeysOf(command) is [var key, ..] ? KeyNames.ToGesture(key) : null,
         };
-        item.Click += (_, _) => command.Run();
+        item.Click += (_, _) => run(command);
         return item;
     }
 }
