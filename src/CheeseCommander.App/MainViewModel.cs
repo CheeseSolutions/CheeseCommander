@@ -7,10 +7,12 @@ using CheeseCommander.App.Dialogs;
 using CheeseCommander.App.Operations;
 using CheeseCommander.App.Search;
 using CheeseCommander.App.Shortcuts;
+using CheeseCommander.App.Viewing;
 using CheeseCommander.Core.Commands;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
 using CheeseCommander.Core.Operations;
+using CheeseCommander.Core.Programs;
 using CheeseCommander.Core.Search;
 using CheeseCommander.Core.Workspaces;
 using CheeseSolutions.Avalonia;
@@ -27,6 +29,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     private bool _settingsOpen;
     private string? _status;
     private Page _page;
+    private Page _behindViewer;
     private bool _disposed;
 
     public MainViewModel(AppMain app, CheeseTheme theme)
@@ -54,6 +57,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         };
         Shortcuts = new ShortcutsViewModel(Keymap);
         Search = new SearchViewModel(files);
+        Viewer = new ViewerViewModel(files);
         Places = new PlacesMenu(app.Settings.Settings.Bookmarks, () => app.Settings.Save());
     }
 
@@ -97,6 +101,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     public ShortcutsViewModel Shortcuts { get; }
 
     public SearchViewModel Search { get; }
+
+    public ViewerViewModel Viewer { get; }
 
     /// <summary>Drives and bookmarks.</summary>
     public PlacesMenu Places { get; }
@@ -150,6 +156,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         set
         {
             if (value != Page.Shortcuts) Shortcuts.Stop();
+            if (value != Page.Viewer) Viewer.Close();
             Set(ref _page, value);
         }
     }
@@ -208,6 +215,73 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         Page = Page.Search;
     }
 
+    /// <summary>F3: the file at the cursor.</summary>
+    public async Task ViewCurrentAsync()
+    {
+        if (CurrentFile() is { } file) await ViewAsync(file);
+    }
+
+    /// <summary>Shows a file over the page that is open now.</summary>
+    public async Task ViewAsync(EntryPath file)
+    {
+        try
+        {
+            await Viewer.OpenAsync(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Notify($"'{file.Name}' could not be read: {e.Message}");
+            return;
+        }
+        if (Page != Page.Viewer) _behindViewer = Page;
+        Page = Page.Viewer;
+    }
+
+    /// <summary>The page on the screen is done with: back to what was there before.</summary>
+    public void ClosePage() => Page = Page == Page.Viewer ? _behindViewer : Page.None;
+
+    /// <summary>F4: the file at the cursor.</summary>
+    public async Task EditCurrentAsync()
+    {
+        if (CurrentFile() is { } file) await EditAsync(file);
+    }
+
+    /// <summary>Opens a file in the user's editor, or in what the system takes for one.</summary>
+    public async Task EditAsync(EntryPath file)
+    {
+        var editor = ProgramCall.Parse(Editor)
+            ?? (OperatingSystem.IsWindows() ? new ProgramCall("notepad.exe", [])
+                : OperatingSystem.IsMacOS() ? new ProgramCall("open", ["-t"])
+                : null);
+        try
+        {
+            if (editor is not null)
+            {
+                editor.Start(file.Parent!.Path, file.Path);
+            }
+            else if (OpenFile is { } open && !await open(file.Path))
+            {
+                Notify($"'{file.Name}' could not be opened. An editor can be set in the settings.");
+            }
+        }
+        catch (IOException e)
+        {
+            Notify(e.Message);
+        }
+    }
+
+    public string Editor
+    {
+        get => _app.Settings.Settings.Editor;
+        set
+        {
+            if (value == _app.Settings.Settings.Editor) return;
+            _app.Settings.Settings.Editor = value;
+            _app.Settings.Save();
+            Raise();
+        }
+    }
+
     /// <summary>Leaves the search for a hit in its folder.</summary>
     public async Task ShowHitAsync(SearchHit hit)
     {
@@ -263,6 +337,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         if (_disposed) return;
         _disposed = true;
         Search.Dispose();
+        Viewer.Dispose();
         Running.Dispose();
         Operations.Dispose();
         _app.Settings.Settings.Layout = Workspace.Save();
@@ -272,6 +347,15 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
 
     /// <summary>Opens a web page; the window sets it (its launcher).</summary>
     public Func<string, Task>? OpenUrl { get; set; }
+
+    /// <summary>The file at the active pane's cursor; null, with a notice, when it is not a file on the disk.</summary>
+    private EntryPath? CurrentFile()
+    {
+        var browser = Workspace.Active.Current.Browser;
+        if (browser.Folder is { Container: null } folder && browser.View.Current is { IsFolder: false, IsBroken: false } entry) return folder.Child(entry.Name);
+        Notify("Move to a file first.");
+        return null;
+    }
 
     public void Notify(string message) => Status = message;
 

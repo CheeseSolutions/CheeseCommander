@@ -22,6 +22,9 @@ public sealed class Settings
     /// <summary>The lists show hidden files.</summary>
     public bool ShowHidden { get; set; }
 
+    /// <summary>The program F4 opens files with, and its arguments; empty for the system's own choice.</summary>
+    public string Editor { get; set; } = "";
+
     /// <summary>The folders in the places menu, in the user's order.</summary>
     public List<string> Bookmarks { get; set; } = [];
 

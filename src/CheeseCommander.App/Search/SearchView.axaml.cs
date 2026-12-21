@@ -19,6 +19,9 @@ internal sealed partial class SearchView : UserControl, IPageView
     /// <summary>The user wants to see a hit in its folder.</summary>
     internal event Action<SearchHit>? Chosen;
 
+    /// <summary>F3 on a hit.</summary>
+    internal event Action<SearchHit>? ViewRequested;
+
     public void TakeFocus()
     {
         // Back from a hit: go on with the next one.
@@ -47,6 +50,9 @@ internal sealed partial class SearchView : UserControl, IPageView
                 break;
             case Key.Enter when e.Source is ListBoxItem:
                 Go();
+                break;
+            case Key.F3 when HitList.SelectedItem is SearchRow { Hit.Entry.IsFolder: false } row:
+                ViewRequested?.Invoke(row.Hit);
                 break;
             case Key.Down when e.Source is TextBox && page.Hits.Count > 0:
                 HitList.SelectedIndex = Math.Max(0, HitList.SelectedIndex);

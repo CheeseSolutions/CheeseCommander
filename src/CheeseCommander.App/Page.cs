@@ -7,4 +7,5 @@ internal enum Page
     None,
     Shortcuts,
     Search,
+    Viewer,
 }
