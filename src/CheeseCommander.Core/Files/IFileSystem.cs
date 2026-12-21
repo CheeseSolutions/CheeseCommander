@@ -8,6 +8,11 @@ public interface IFileSystem
     /// <exception cref="UnauthorizedAccessException">The user may not read the folder.</exception>
     Task<IReadOnlyList<FileEntry>> ListAsync(EntryPath folder, CancellationToken cancellationToken = default);
 
+    /// <summary>Makes an empty folder.</summary>
+    /// <exception cref="IOException">Something with this name exists, or the folder cannot be made.</exception>
+    /// <exception cref="UnauthorizedAccessException">The user may not write here.</exception>
+    Task CreateFolderAsync(EntryPath folder);
+
     /// <summary>
     /// Calls <paramref name="changed"/> after something directly in the folder changes, until disposed. Bursts are
     /// merged into few calls, which arrive on a background thread.

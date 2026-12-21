@@ -29,6 +29,17 @@ public sealed class LocalFileSystem : IFileSystem
             cancellationToken);
     }
 
+    public Task CreateFolderAsync(EntryPath folder)
+    {
+        var path = LocalPath(folder);
+        return Task.Run(() =>
+        {
+            // .NET takes an existing folder for a success.
+            if (Path.Exists(path)) throw new IOException($"'{folder.Name}' already exists.");
+            Directory.CreateDirectory(path);
+        });
+    }
+
     public IDisposable? Watch(EntryPath folder, Action changed) => FolderWatcher.TryStart(LocalPath(folder), changed);
 
     private static string LocalPath(EntryPath path) =>
