@@ -45,8 +45,9 @@ public sealed partial class MainWindow : Window
         viewModel.Files.Changed += WorkspaceView.UpdateSpace;
         DialogHost.Queue = viewModel.Dialogs;
         DialogHost.Finished += () => TakeFocus(viewModel.Page);
+        SearchView.ViewRequested += hit => viewModel.Watch(viewModel.ViewAsync(hit.Path));
         SearchView.Chosen += hit => viewModel.Watch(viewModel.ShowHitAsync(hit));
-        foreach (var page in new IPageView[] { ShortcutsView, SearchView }) page.Closed += () => viewModel.Page = Page.None;
+        foreach (var page in new IPageView[] { ShortcutsView, SearchView, ViewerView }) page.Closed += viewModel.ClosePage;
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.Page)) Show(viewModel.Page);
@@ -91,6 +92,7 @@ public sealed partial class MainWindow : Window
     {
         Page.Shortcuts => ShortcutsView,
         Page.Search => SearchView,
+        Page.Viewer => ViewerView,
         _ => null,
     };
 
@@ -98,6 +100,7 @@ public sealed partial class MainWindow : Window
     {
         ShortcutsView.IsVisible = page == Page.Shortcuts;
         SearchView.IsVisible = page == Page.Search;
+        ViewerView.IsVisible = page == Page.Viewer;
         // Hidden panes cannot take the focus back.
         WorkspaceView.IsVisible = page == Page.None;
         TakeFocus(page);

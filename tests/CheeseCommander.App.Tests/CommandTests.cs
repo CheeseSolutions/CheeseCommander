@@ -9,6 +9,7 @@ using CheeseCommander.App.Commands;
 using CheeseCommander.App.Controls;
 using CheeseCommander.App.Dialogs;
 using CheeseCommander.App.Operations;
+using CheeseCommander.App.Viewing;
 using CheeseCommander.Core.Commands;
 using CheeseCommander.Core.Listing;
 
@@ -192,7 +193,7 @@ public sealed class CommandTests : IDisposable
 
         page.ResetAll();
         Assert.Empty(_app.Settings.Shortcuts!);
-        Assert.Equal("F5", _app.ViewModel.KeyBar[0].Key);
+        Assert.Equal("F5", _app.ViewModel.KeyBar.Single(i => i.Name == "Copy").Key);
     }
 
     [AvaloniaFact]
@@ -207,7 +208,7 @@ public sealed class CommandTests : IDisposable
         var menu = Assert.IsType<MenuFlyout>(list.ContextFlyout);
         Assert.True(menu.IsOpen);
         Assert.Equal(1, list.View!.Cursor);
-        var copy = Assert.IsType<MenuItem>(menu.Items[0]);
+        var copy = menu.Items.OfType<MenuItem>().Single(i => (string?)i.Header == "Copy");
         Assert.True(copy.Bounds.Height > 10);
         copy.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.Equal("Copy 'dir' to", _app.Dialog.Title);
@@ -307,6 +308,49 @@ public sealed class CommandTests : IDisposable
         await TestWindow.UntilAsync(() => View.Current?.Name == "b.txt");
         Assert.Equal(Page.None, _app.ViewModel.Page);
         Assert.IsType<FileList>(_app.Window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaFact]
+    public async Task F3_shows_a_file_and_lets_go_of_it()
+    {
+        File.WriteAllText(_app.In("dir/a.txt"), string.Join('\n', Enumerable.Range(1, 500)));
+        await _app.OpenAsync("dir", "a.txt");
+        _app.Press(PhysicalKey.F3);
+        await TestWindow.UntilAsync(() => _app.ViewModel.Page == Page.Viewer);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var canvas = _app.Window.GetVisualDescendants().OfType<TextCanvas>().Single();
+        Assert.Equal("1", canvas.Rows[0].Text);
+        _app.Press(PhysicalKey.ArrowDown);
+        Assert.Equal("2", canvas.Rows[0].Text);
+        _app.Press(PhysicalKey.End);
+        Assert.Equal("500", canvas.Rows[^1].Text);
+        _app.Press(PhysicalKey.ArrowDown);
+        Assert.Equal("500", canvas.Rows[^1].Text);
+        _app.Press(PhysicalKey.Digit2);
+        Assert.StartsWith("00000000  31 0A", canvas.Rows[0].Text, StringComparison.Ordinal);
+
+        _app.Press(PhysicalKey.Escape);
+        Assert.Equal(Page.None, _app.ViewModel.Page);
+        Assert.Null(_app.ViewModel.Viewer.Content);
+        Assert.IsType<FileList>(_app.Window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaFact]
+    public async Task F4_starts_the_chosen_editor_and_says_when_it_cannot()
+    {
+        await _app.OpenAsync("dir", "a.txt");
+        _app.ViewModel.Editor = "no-such-editor -x";
+        _app.Press(PhysicalKey.F4);
+        await TestWindow.UntilAsync(() => _app.ViewModel.Status?.Contains("'no-such-editor' could not be started", StringComparison.Ordinal) == true);
+
+        _app.Press(PhysicalKey.F4, RawInputModifiers.Shift);
+        _app.Dialog.Input = "a.txt";
+        _app.Dialog.ChooseDefault();
+        Assert.Equal("This name is taken.", _app.Dialog.Problem);
+        _app.Dialog.Input = "b.txt";
+        _app.Dialog.ChooseDefault();
+        await TestWindow.UntilAsync(() => View.Current?.Name == "b.txt");
+        Assert.Equal(0, new FileInfo(_app.In("dir/b.txt")).Length);
     }
 
     [AvaloniaFact]

@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cs="using:CheeseSolutions.Avalonia"
+             xmlns:v="using:CheeseCommander.App.Viewing"
+             x:Class="CheeseCommander.App.Viewing.ViewerView"
+             x:DataType="v:ViewerViewModel"
+             Background="{DynamicResource Background}">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="12,4">
+      <DockPanel>
+        <Button Name="CloseButton" DockPanel.Dock="Right" Classes="flat" Focusable="False" ToolTip.Tip="Close (Escape)">
+          <cs:Icon Data="{x:Static cs:Icons.X}" Width="16" Height="16" />
+        </Button>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="12,0">
+          <TextBlock Classes="muted" Text="{Binding Info}" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <Button Classes="flat" Content="1 Text" Command="{Binding ShowText}" Focusable="False" />
+          <Button Classes="flat" Content="2 Hex" Command="{Binding ShowHex}" Focusable="False" />
+          <Button Classes="flat" Content="3 Image" Command="{Binding ShowImage}" IsVisible="{Binding HasImage}" Focusable="False" />
+        </StackPanel>
+        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis" />
+      </DockPanel>
+    </Border>
+    <Panel>
+      <v:TextCanvas Name="Canvas" />
+      <Border Background="{DynamicResource Background}" IsVisible="{Binding IsImage}" Padding="12">
+        <Image Source="{Binding Image}" StretchDirection="DownOnly" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </Border>
+    </Panel>
+  </DockPanel>
+</UserControl>

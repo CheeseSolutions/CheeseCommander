@@ -7,6 +7,8 @@ namespace CheeseCommander.App.Commands;
 /// <summary>Everything the app can do, with Total Commander's keys where it has some.</summary>
 internal static class AppCommands
 {
+    public const string View = "file.view";
+    public const string Edit = "file.edit";
     public const string Copy = "file.copy";
     public const string Move = "file.move";
     public const string Rename = "file.rename";
@@ -15,7 +17,7 @@ internal static class AppCommands
     public const string Delete = "file.delete";
 
     /// <summary>The buttons at the bottom of the window.</summary>
-    public static IReadOnlyList<string> Bar { get; } = [Copy, Move, NewFolder, Trash];
+    public static IReadOnlyList<string> Bar { get; } = [View, Edit, Copy, Move, NewFolder, Trash];
 
     public static IReadOnlyList<Command> Create(MainViewModel app)
     {
@@ -23,10 +25,13 @@ internal static class AppCommands
         var files = app.Files;
         return
         [
+            Make(View, "Files", "View", () => Do(app.ViewCurrentAsync()), "F3"),
+            Make(Edit, "Files", "Edit", () => Do(app.EditCurrentAsync()), "F4"),
             Make(Copy, "Files", "Copy", () => Do(files.CopyAsync()), "F5"),
             Make(Move, "Files", "Move", () => Do(files.MoveAsync()), "F6"),
             Make(Rename, "Files", "Rename", () => Do(files.RenameAsync()), "Shift+F6"),
             Make(NewFolder, "Files", "New folder", () => Do(files.NewFolderAsync()), "F7"),
+            Make("file.newFile", "Files", "New text file", () => Do(files.NewFileAsync(app.EditAsync)), "Shift+F4"),
             Make(Trash, "Files", "Move to trash", () => Do(files.TrashAsync()), "F8", "Delete"),
             Make(Delete, "Files", "Delete permanently", () => Do(files.DeleteAsync()), "Shift+Delete", "Shift+F8"),
 
@@ -37,9 +42,9 @@ internal static class AppCommands
 
             Make("mark.add", "Mark", "Mark by name", () => Do(files.MarkAsync(mark: true)), "Num +"),
             Make("mark.remove", "Mark", "Unmark by name", () => Do(files.MarkAsync(mark: false)), "Num -"),
-            Make("mark.invert", "Mark", "Invert the marks", () => View().InvertFiles(), "Num *"),
-            Make("mark.all", "Mark", "Mark all", () => View().MarkAll(), "Ctrl+A", "Ctrl+Num +"),
-            Make("mark.none", "Mark", "Unmark all", () => View().ClearMarks(), "Ctrl+Num -"),
+            Make("mark.invert", "Mark", "Invert the marks", () => Rows().InvertFiles(), "Num *"),
+            Make("mark.all", "Mark", "Mark all", () => Rows().MarkAll(), "Ctrl+A", "Ctrl+Num +"),
+            Make("mark.none", "Mark", "Unmark all", () => Rows().ClearMarks(), "Ctrl+Num -"),
 
             Make("go.up", "Go", "Folder above", () => Do(Browser().UpAsync()), "Backspace", "Ctrl+PageUp"),
             Everywhere("go.back", "Go", "Back", () => Do(Browser().BackAsync()), "Alt+Left"),
@@ -53,10 +58,10 @@ internal static class AppCommands
             Everywhere("view.filter", "View", "Quick filter", app.RequestFilter, "Ctrl+S"),
             Everywhere("view.hidden", "View", "Show or hide hidden files", app.ToggleHidden, "Ctrl+H"),
             Make("view.refresh", "View", "Refresh", () => Do(Browser().RefreshAsync()), "Ctrl+R", "F2"),
-            Make("view.sortName", "View", "Sort by name", () => View().SortBy(SortColumn.Name), "Ctrl+F3"),
-            Make("view.sortExtension", "View", "Sort by extension", () => View().SortBy(SortColumn.Extension), "Ctrl+F4"),
-            Make("view.sortModified", "View", "Sort by date", () => View().SortBy(SortColumn.Modified), "Ctrl+F5"),
-            Make("view.sortSize", "View", "Sort by size", () => View().SortBy(SortColumn.Size), "Ctrl+F6"),
+            Make("view.sortName", "View", "Sort by name", () => Rows().SortBy(SortColumn.Name), "Ctrl+F3"),
+            Make("view.sortExtension", "View", "Sort by extension", () => Rows().SortBy(SortColumn.Extension), "Ctrl+F4"),
+            Make("view.sortModified", "View", "Sort by date", () => Rows().SortBy(SortColumn.Modified), "Ctrl+F5"),
+            Make("view.sortSize", "View", "Sort by size", () => Rows().SortBy(SortColumn.Size), "Ctrl+F6"),
 
             Everywhere("tab.new", "Panes and tabs", "New tab", () => workspace.AddTab(workspace.Active), "Ctrl+T"),
             Everywhere("tab.close", "Panes and tabs", "Close tab", () => workspace.CloseTab(workspace.Active, workspace.Active.Current), "Ctrl+W"),
@@ -73,7 +78,7 @@ internal static class AppCommands
         ];
 
         FolderBrowser Browser() => workspace.Active.Current.Browser;
-        FolderView View() => Browser().View;
+        FolderView Rows() => Browser().View;
         void Do(Task task) => app.Watch(task);
     }
 

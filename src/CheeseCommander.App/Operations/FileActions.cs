@@ -62,6 +62,28 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
         }
     }
 
+    /// <summary>Makes an empty file, and hands it over to be edited.</summary>
+    public async Task NewFileAsync(Func<EntryPath, Task> edit)
+    {
+        var tab = workspace.Active.Current;
+        if (tab.Browser.Folder is not { Container: null } folder) return;
+        var name = await AskTextAsync("New text file", "Create", "new.txt", text => NameProblem(folder, text) ?? (Path.Exists(folder.Child(text).Path) ? "This name is taken." : null), 3);
+        if (name is null) return;
+        var file = folder.Child(name);
+        try
+        {
+            await Task.Run(() => File.Open(file.Path, FileMode.CreateNew).Dispose());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            await dialogs.TellAsync("The file could not be made", e.Message);
+            return;
+        }
+        await tab.Browser.RefreshAsync();
+        if (folder.Equals(tab.Browser.Folder)) tab.Browser.View.MoveTo(name);
+        await edit(file);
+    }
+
     public Task TrashAsync() => DeleteAsync("Move to the trash?", "Move to trash", danger: false, OperationRequest.Trash);
 
     public Task DeleteAsync() => DeleteAsync("Delete permanently?", "Delete", danger: true, OperationRequest.Delete);
