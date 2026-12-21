@@ -9,6 +9,7 @@ using CheeseCommander.App.Commands;
 using CheeseCommander.App.Controls;
 using CheeseCommander.App.Dialogs;
 using CheeseCommander.App.Operations;
+using CheeseCommander.App.Terminal;
 using CheeseCommander.App.Viewing;
 using CheeseCommander.Core.Commands;
 using CheeseCommander.Core.Listing;
@@ -85,7 +86,7 @@ public sealed class CommandTests : IDisposable
         await _app.OpenAsync("dir", "a.txt");
         _app.Press(PhysicalKey.F6, RawInputModifiers.Shift);
         Assert.Equal(("a.txt", 1), (_app.Dialog.Input, _app.Dialog.Selected));
-        var input = _app.Window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "InputBox");
+        var input = _app.Window.GetVisualDescendants().OfType<DialogHost>().Single().GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "InputBox");
         Assert.True(input.IsFocused);
         input.Text = "x/y";
         _app.Press(PhysicalKey.Enter);
@@ -364,6 +365,37 @@ public sealed class CommandTests : IDisposable
         await TestWindow.UntilAsync(() => View.Current?.Size == expected);
         Assert.False(View.IsMeasuring(View.Current!));
     }
+
+    [AvaloniaFact]
+    public async Task The_command_line_runs_in_the_active_folder()
+    {
+        await _app.OpenAsync("dir", "a.txt");
+        var line = _app.ViewModel.CommandLine;
+        _app.Press(PhysicalKey.Enter, RawInputModifiers.Control);
+        Assert.Equal("a.txt ", line.Input);
+        line.Input = "echo hello> made.txt& echo done";
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => !line.IsRunning && line.Output.Contains("\ndone", StringComparison.Ordinal));
+        await TestWindow.UntilAsync(() => File.Exists(_app.In("dir/made.txt")));
+        Assert.True(line.OutputOpen);
+
+        line.Input = "cd ..";
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => _app.ViewModel.Workspace.Active.Current.Folder.Path == _app.In("").TrimEnd('/', '\\'));
+        _app.Press(PhysicalKey.ArrowUp);
+        _app.Press(PhysicalKey.ArrowUp);
+        Assert.StartsWith("echo hello", line.Input, StringComparison.Ordinal);
+        _app.Press(PhysicalKey.Escape);
+        Assert.False(line.OutputOpen);
+        Assert.IsType<FileList>(_app.Window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("a-b_1.txt", "a-b_1.txt", "a-b_1.txt")]
+    [InlineData("it's me", "'it'\\''s me'", "\"it's me\"")]
+    [InlineData("-rf", "'./-rf'", "\"-rf\"")]
+    public void Names_are_quoted_for_the_shell(string name, string unix, string windows) =>
+        Assert.Equal(OperatingSystem.IsWindows() ? windows : unix, CommandLineViewModel.Quote(name));
 
     [AvaloniaFact]
     public async Task Closing_asks_while_files_are_worked_on()

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cs="using:CheeseSolutions.Avalonia"
+             xmlns:t="using:CheeseCommander.App.Terminal"
+             xmlns:v="using:CheeseCommander.App.Viewing"
+             x:Class="CheeseCommander.App.Terminal.CommandLineView"
+             x:DataType="t:CommandLineViewModel">
+  <StackPanel Background="{DynamicResource Surface}">
+    <Border IsVisible="{Binding OutputOpen}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+      <DockPanel Height="180">
+        <StackPanel DockPanel.Dock="Right" Spacing="4" Margin="4">
+          <Button Name="CloseButton" Classes="flat" Focusable="False" HorizontalAlignment="Right" ToolTip.Tip="Hide the output (Escape)">
+            <cs:Icon Data="{x:Static cs:Icons.X}" Width="14" Height="14" />
+          </Button>
+          <Button Content="Stop" Command="{Binding Stop}" IsVisible="{Binding IsRunning}" Focusable="False" ToolTip.Tip="Stop the command (Ctrl+C)" />
+        </StackPanel>
+        <TextBox Name="OutputBox" Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                 FontFamily="{x:Static v:Fonts.Mono}" FontSize="12" BorderThickness="0" Background="{DynamicResource Background}" />
+      </DockPanel>
+    </Border>
+    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="10,3">
+      <DockPanel>
+        <TextBlock Classes="muted" Text="&gt;" VerticalAlignment="Center" Margin="0,0,6,0" FontFamily="{x:Static v:Fonts.Mono}" />
+        <TextBox Name="InputBox" Text="{Binding Input}" FontFamily="{x:Static v:Fonts.Mono}" FontSize="12" Padding="6,2" MinHeight="24"
+                 PlaceholderText="Command, run in the active pane's folder" />
+      </DockPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

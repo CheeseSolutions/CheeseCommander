@@ -7,6 +7,7 @@ using CheeseCommander.App.Dialogs;
 using CheeseCommander.App.Operations;
 using CheeseCommander.App.Search;
 using CheeseCommander.App.Shortcuts;
+using CheeseCommander.App.Terminal;
 using CheeseCommander.App.Viewing;
 using CheeseCommander.Core.Commands;
 using CheeseCommander.Core.Files;
@@ -58,6 +59,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         Shortcuts = new ShortcutsViewModel(Keymap);
         Search = new SearchViewModel(files);
         Viewer = new ViewerViewModel(files);
+        CommandLine = new CommandLineViewModel(Workspace);
         Places = new PlacesMenu(app.Settings.Settings.Bookmarks, () => app.Settings.Save());
     }
 
@@ -69,6 +71,9 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
 
     /// <summary>The quick filter of the active pane should take the focus.</summary>
     public event Action? FilterRequested;
+
+    /// <summary>The command line should take the focus.</summary>
+    public event Action? CommandLineRequested;
 
     /// <summary>
     /// The AppImage's applications-menu entry (CheeseHub R30): the text is the metainfo's and the desktop file's, through
@@ -103,6 +108,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     public SearchViewModel Search { get; }
 
     public ViewerViewModel Viewer { get; }
+
+    public CommandLineViewModel CommandLine { get; }
 
     /// <summary>Drives and bookmarks.</summary>
     public PlacesMenu Places { get; }
@@ -270,6 +277,45 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         }
     }
 
+    public void RequestCommandLine() => CommandLineRequested?.Invoke();
+
+    /// <summary>Puts the names of the marked entries, or the one at the cursor, in the command line.</summary>
+    public void InsertName()
+    {
+        foreach (var entry in Workspace.Active.Current.Browser.View.Targets) CommandLine.Insert(entry.Name);
+        RequestCommandLine();
+    }
+
+    public void OpenTerminal()
+    {
+        if (Workspace.Active.Current.Browser.Folder is not { Container: null } folder) return;
+        if ((ProgramCall.Parse(Terminal) ?? Terminals.Find(folder.Path)) is not { } terminal)
+        {
+            Notify("No terminal was found. One can be set in the settings.");
+            return;
+        }
+        try
+        {
+            terminal.Start(folder.Path);
+        }
+        catch (IOException e)
+        {
+            Notify(e.Message);
+        }
+    }
+
+    public string Terminal
+    {
+        get => _app.Settings.Settings.Terminal;
+        set
+        {
+            if (value == _app.Settings.Settings.Terminal) return;
+            _app.Settings.Settings.Terminal = value;
+            _app.Settings.Save();
+            Raise();
+        }
+    }
+
     public string Editor
     {
         get => _app.Settings.Settings.Editor;
@@ -338,6 +384,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         _disposed = true;
         Search.Dispose();
         Viewer.Dispose();
+        CommandLine.Dispose();
         Running.Dispose();
         Operations.Dispose();
         _app.Settings.Settings.Layout = Workspace.Save();

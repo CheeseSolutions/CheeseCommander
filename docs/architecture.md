@@ -22,7 +22,8 @@ CheeseCommander.App ──► CheeseCommander.Core
   - `Search`: a `FileSearch` walks the folders below one, by name and by the text in the files. It does not follow links.
   - `Viewing`: `FileText` turns the part of a file that is on the screen into rows of text or hex; places are byte
     offsets, so the file's size does not matter.
-  - `Programs`: `ProgramCall` is a command line as the user types it, such as the editor.
+  - `Programs`: `ProgramCall` is a program with arguments as the user types it, such as the editor; `ShellCommand` runs a
+    line in the user's shell and captures its output; `Terminals` finds a terminal app.
   - `Places`: `Drives` lists the disks a person would look for, and does not wait for a network drive that is gone.
   - `Native`: the P/Invokes: rename without the silent copy, cloning, `CopyFileEx`, and the three systems' trash
     (`ITrash`, which never deletes for good).

@@ -74,6 +74,10 @@ internal static class AppCommands
             Everywhere("pane.splitDown", "Panes and tabs", "Split down", () => workspace.Split(workspace.Active, down: true), "Ctrl+Shift+Down"),
             Everywhere("pane.close", "Panes and tabs", "Close pane", () => workspace.Close(workspace.Active), "Ctrl+Shift+W"),
 
+            Everywhere("line.focus", "Command line", "Go to the command line", app.RequestCommandLine, "Ctrl+E"),
+            Make("line.insert", "Command line", "Put the name in the command line", app.InsertName, "Ctrl+Enter"),
+            Everywhere("line.terminal", "Command line", "Open a terminal here", app.OpenTerminal, "F9"),
+
             Everywhere("app.settings", "App", "Settings", () => app.SettingsOpen = !app.SettingsOpen, "Ctrl+,"),
             Everywhere("app.shortcuts", "App", "Keyboard shortcuts", app.OpenShortcuts, "F1"),
         ];
