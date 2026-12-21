@@ -5,7 +5,7 @@
 <component type="desktop-application">
   <id>io.github.CheeseSolutions.CheeseCommander</id>
   <name>CheeseCommander</name>
-  <summary>TODO: one line on what CheeseCommander does</summary>
+  <summary>Keyboard-first file manager with split panes and tabs</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <developer id="io.github.lpeter1997">
@@ -13,10 +13,22 @@
   </developer>
   <description>
     <p>
-      TODO: what CheeseCommander does and for whom.
+      CheeseCommander is a file manager for people who like to keep their hands on the keyboard, in the tradition of
+      Total Commander. It works the same on Linux, Windows and macOS.
+    </p>
+    <p>
+      Folders sit side by side in as many panes as you like, each with its own tabs. Copy, move, rename and delete with
+      the familiar function keys, search by name and content, look into files of any size, and run commands right where
+      you are. Every shortcut can be changed.
     </p>
   </description>
   <launchable type="desktop-id">io.github.CheeseSolutions.CheeseCommander.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Two panes side by side, with tabs and marked files</caption>
+      <image>https://raw.githubusercontent.com/CheeseSolutions/CheeseCommander/main/docs/screenshots/main-dark.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/CheeseSolutions/CheeseCommander</url>
   <url type="bugtracker">https://github.com/CheeseSolutions/CheeseCommander/issues</url>
   <url type="vcs-browser">https://github.com/CheeseSolutions/CheeseCommander</url>
@@ -30,9 +42,17 @@
   </supports>
   <categories>
     <category>System</category>
+    <category>FileTools</category>
+    <category>FileManager</category>
   </categories>
   <keywords>
-    <keyword>TODO</keyword>
+    <keyword>file</keyword>
+    <keyword>folder</keyword>
+    <keyword>manager</keyword>
+    <keyword>explorer</keyword>
+    <keyword>commander</keyword>
+    <keyword>dual pane</keyword>
+    <keyword>tabs</keyword>
   </keywords>
   <releases>
     <!-- @RELEASES@ -->
