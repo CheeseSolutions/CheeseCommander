@@ -40,15 +40,25 @@
       <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
     </Style>
+    <!-- It glides from the whole pane to the half the tab would take, and fades in and out. -->
     <Style Selector="Border#Drop">
-      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Top" />
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
       <Setter Property="BorderThickness" Value="2" />
       <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
-      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Width" Duration="0:0:0.16" Easing="CubicEaseOut" />
+          <DoubleTransition Property="Height" Duration="0:0:0.16" Easing="CubicEaseOut" />
+          <ThicknessTransition Property="Margin" Duration="0:0:0.16" Easing="CubicEaseOut" />
+          <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+        </Transitions>
+      </Setter>
     </Style>
     <Style Selector="c|PaneView.drop Border#Drop">
-      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="Opacity" Value="0.7" />
     </Style>
     <Style Selector="TextBox#PathBox">
       <Setter Property="Background" Value="Transparent" />

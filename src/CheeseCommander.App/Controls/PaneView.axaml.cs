@@ -395,7 +395,12 @@ public sealed partial class PaneView : UserControl
     private void SetDrop((PaneView View, Side? Side)? drop)
     {
         if (drop == _drop) return;
-        _drop?.View.Classes.Remove("drop");
+        if (_drop is { } old && old.View != drop?.View)
+        {
+            old.View.Classes.Remove("drop");
+            // The next drop there starts from the whole pane again.
+            old.View.ShowDrop(null);
+        }
         _drop = drop;
         if (drop is not { } to) return;
         to.View.ShowDrop(to.Side);
@@ -405,20 +410,19 @@ public sealed partial class PaneView : UserControl
     /// <summary>Covers the part of the pane the tab would take: a half, or all of it.</summary>
     private void ShowDrop(Side? side)
     {
-        Drop.Width = side is Side.Left or Side.Right ? Bounds.Width / 2 : double.NaN;
-        Drop.Height = side is Side.Top or Side.Bottom ? Bounds.Height / 2 : double.NaN;
-        Drop.HorizontalAlignment = side switch
+        var (width, height) = (Bounds.Width, Bounds.Height);
+        var area = side switch
         {
-            Side.Left => HorizontalAlignment.Left,
-            Side.Right => HorizontalAlignment.Right,
-            _ => HorizontalAlignment.Stretch,
+            Side.Left => new Rect(0, 0, width / 2, height),
+            Side.Right => new Rect(width / 2, 0, width / 2, height),
+            Side.Top => new Rect(0, 0, width, height / 2),
+            Side.Bottom => new Rect(0, height / 2, width, height / 2),
+            _ => new Rect(0, 0, width, height),
         };
-        Drop.VerticalAlignment = side switch
-        {
-            Side.Top => VerticalAlignment.Top,
-            Side.Bottom => VerticalAlignment.Bottom,
-            _ => VerticalAlignment.Stretch,
-        };
+        // Numbers, not alignments: only they can move smoothly.
+        Drop.Margin = new Thickness(area.X, area.Y, 0, 0);
+        Drop.Width = area.Width;
+        Drop.Height = area.Height;
     }
 
     /// <summary>Where a dragged tab of this pane would go; null where it cannot be dropped.</summary>
