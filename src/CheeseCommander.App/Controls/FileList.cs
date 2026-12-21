@@ -307,7 +307,7 @@ public sealed class FileList : Control
         var muted = Brush(marked ? ThemeKeys.Accent : entry.IsHidden ? ThemeKeys.TextFaint : ThemeKeys.TextMuted);
         // The mark is a glyph too, not only a colour.
         var glyph = marked ? Icons.Check : EntryIcons.For(entry);
-        DrawIcon(context, glyph, entry.IsBroken ? Brush(ThemeKeys.Warning) : entry.IsFolder ? Brush(ThemeKeys.Accent) : muted, area);
+        DrawIcon(context, glyph, marked || (entry.IsHidden && !entry.IsFolder && !entry.IsBroken) ? muted : Brush(EntryIcons.ColourOf(entry)), area);
 
         var extension = columns.Extension > 0 ? entry.Extension : "";
         var name = extension.Length > 0 ? entry.Name[..^(extension.Length + 1)] : entry.Name;
