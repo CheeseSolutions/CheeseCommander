@@ -33,6 +33,7 @@ CheeseCommander.App ──► CheeseCommander.Core
   (CheeseSolutions.Avalonia window chrome, `WindowPlacement`, update banner and What's new) on `MainViewModel`.
   - `Controls/FileList` draws the visible rows of a `FolderView` itself: no item containers, so a folder of 100,000
     entries costs as much per frame as a small one.
+  - `Controls/EntryIcons` gives each `FileKind` (Core, by extension) its glyph and colour; the OS's icon theme is not used.
   - `Commands/AppCommands` lists all commands. The window's key handler, the menus, the key bar and the shortcuts page
     all read them from the `Keymap`; a new command is one line there. Keys that belong to the file list itself (arrows,
     Enter, Space, Insert, letters) are handled in `FileList` and cannot be rebound.

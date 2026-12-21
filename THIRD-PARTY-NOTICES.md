@@ -8,7 +8,7 @@ CheeseCommander is licensed under GPL-3.0-or-later (see LICENSE). It bundles the
 | Avalonia (incl. Avalonia.Themes.Fluent, Avalonia.Fonts.Inter) | MIT | https://github.com/AvaloniaUI/Avalonia |
 | SkiaSharp, HarfBuzzSharp | MIT | https://github.com/mono/SkiaSharp |
 | Inter (font) | OFL-1.1 | https://github.com/rsms/inter |
-| Lucide icons (in CheeseSolutions.Avalonia) | ISC | https://github.com/lucide-icons/lucide |
+| Lucide icons (in CheeseSolutions.Avalonia, and the file kinds) | ISC | https://github.com/lucide-icons/lucide |
 | Velopack | MIT | https://github.com/velopack/velopack |
 | Serilog, Serilog.Extensions.Logging, Serilog.Sinks.File, Serilog.Sinks.Async | Apache-2.0 | https://github.com/serilog |
 | CheeseSolutions runtime packages | GPL-3.0-or-later | https://github.com/CheeseSolutions/CheeseHub |
