@@ -25,6 +25,7 @@ public sealed class FileList : Control
     private const double IconSize = 15;
     private const double TextSize = 13;
     private const int WheelRows = 3;
+    private const double DragDistance = 5;
 
     private static readonly TimeSpan TypingPause = TimeSpan.FromSeconds(1);
 
@@ -33,6 +34,7 @@ public sealed class FileList : Control
     private int _cursor;
     private string _typed = "";
     private long _typedAt;
+    private (PointerPressedEventArgs Event, int Row)? _pressed;
 
     static FileList()
     {
@@ -50,6 +52,21 @@ public sealed class FileList : Control
 
     /// <summary>Enter or a double click on a row.</summary>
     public event Action<FileEntry>? Opened;
+
+    /// <summary>The mouse drags these rows away: the marked ones when it took one of them, otherwise the one it took.</summary>
+    public event Action<PointerPressedEventArgs, IReadOnlyList<FileEntry>>? DragStarted;
+
+    /// <summary>Where files over the list would go: a folder's row, -1 for the folder that is shown, null for none.</summary>
+    public int? DropRow
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            InvalidateVisual();
+        }
+    }
 
     public FolderView? View
     {
@@ -80,6 +97,19 @@ public sealed class FileList : Control
             for (var row = Top; row < last; row++) DrawRow(context, view, row, columns);
         }
         DrawHeader(context, columns);
+        if (DropRow is { } drop)
+        {
+            var area = drop >= 0 ? RowArea(drop, columns) : new Rect(0, HeaderHeight, Bounds.Width, Math.Max(0, Bounds.Height - HeaderHeight));
+            context.DrawRectangle(null, new Pen(Brush(ThemeKeys.Accent), 2), area.Deflate(1));
+        }
+    }
+
+    /// <summary>The row at a point, -1 when there is none.</summary>
+    public int RowAt(Point point)
+    {
+        if (point.Y < HeaderHeight) return -1;
+        var row = Top + (int)((point.Y - HeaderHeight) / RowHeight);
+        return row < (_view?.Rows.Count ?? 0) ? row : -1;
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -181,8 +211,8 @@ public sealed class FileList : Control
             if (!isRight) view.SortBy(Columns().At(point.Position.X));
             return;
         }
-        var row = Top + (int)((point.Position.Y - HeaderHeight) / RowHeight);
-        if (row >= view.Rows.Count) return;
+        var row = RowAt(point.Position);
+        if (row < 0) return;
         if (isRight)
         {
             // The menu that follows works on this row, or on the marked ones.
@@ -192,7 +222,31 @@ public sealed class FileList : Control
         if (e.KeyModifiers == KeyModifiers.Shift) view.MarkRange(view.Cursor, row);
         if (e.KeyModifiers == KeyModifiers.Control) view.ToggleMark(row);
         view.MoveTo(row);
+        if (e.ClickCount == 1 && e.KeyModifiers != KeyModifiers.Shift && view.Rows[row] != FolderView.Up) _pressed = (e, row);
         if (e.ClickCount == 2 && e.KeyModifiers == KeyModifiers.None) Opened?.Invoke(view.Rows[row]);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_pressed is not { } pressed || _view is not { } view) return;
+        if (Point.Distance(e.GetPosition(this), pressed.Event.GetPosition(this)) < DragDistance) return;
+        _pressed = null;
+        // The list may have changed under the pointer.
+        if (view.Cursor != pressed.Row || view.Current is not { } entry || entry == FolderView.Up) return;
+        DragStarted?.Invoke(pressed.Event, view.IsMarked(entry) ? view.Targets : [entry]);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        _pressed = null;
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        _pressed = null;
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -237,7 +291,7 @@ public sealed class FileList : Control
     {
         var entry = view.Rows[row];
         var marked = view.IsMarked(entry);
-        var area = new Rect(0, HeaderHeight + ((row - Top) * RowHeight), columns.Width, RowHeight);
+        var area = RowArea(row, columns);
         if (marked) context.FillRectangle(Brush(ThemeKeys.AccentSoft), area);
         if (row == view.Cursor)
         {
@@ -266,6 +320,8 @@ public sealed class FileList : Control
             columns.Modified,
             area);
     }
+
+    private Rect RowArea(int row, ColumnLayout columns) => new(0, HeaderHeight + ((row - Top) * RowHeight), columns.Width, RowHeight);
 
     private void DrawHeader(DrawingContext context, ColumnLayout columns)
     {

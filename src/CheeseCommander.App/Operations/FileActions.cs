@@ -1,3 +1,5 @@
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using CheeseCommander.App.Dialogs;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
@@ -12,6 +14,9 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     private const int NamesShown = 8;
 
     private string _mask = "*";
+
+    /// <summary>The window, which has the clipboard; set by it.</summary>
+    public TopLevel? Owner { get; set; }
 
     /// <summary>Files were changed; the free space may be different.</summary>
     public event Action? Changed;
@@ -60,6 +65,52 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     public Task TrashAsync() => DeleteAsync("Move to the trash?", "Move to trash", danger: false, OperationRequest.Trash);
 
     public Task DeleteAsync() => DeleteAsync("Delete permanently?", "Delete", danger: true, OperationRequest.Delete);
+
+    /// <summary>Puts the files on the clipboard; pasting them later copies them, or moves them when they are cut.</summary>
+    public async Task ToClipboardAsync(bool cut)
+    {
+        if (Owner?.Clipboard is not { } clipboard || Selected(workspace.Active.Current) is not { } sources) return;
+        var (data, count) = await FileTransfer.CreateAsync(Owner, [.. sources.Select(s => s.Path)], cut);
+        if (count == 0)
+        {
+            notify("Nothing was put on the clipboard: broken links cannot be.");
+            return;
+        }
+        await clipboard.SetDataAsync(data);
+        var left = sources.Count - count;
+        notify($"{Count(count)} on the clipboard, to {(cut ? "move" : "copy")}{(left > 0 ? $"; {left} left out" : "")}");
+    }
+
+    public async Task PasteAsync()
+    {
+        var tab = workspace.Active.Current;
+        if (Owner?.Clipboard is not { } clipboard || tab.Browser.Folder is not { } folder) return;
+        var (paths, isCut) = await FileTransfer.ReadAsync(clipboard);
+        if (paths.Count == 0)
+        {
+            notify("There are no files on the clipboard.");
+            return;
+        }
+        // They can be moved only once.
+        if (isCut) await clipboard.ClearAsync();
+        await PutAsync(paths, folder, isCut);
+    }
+
+    /// <summary>The full paths as text, one per line.</summary>
+    public async Task CopyPathAsync()
+    {
+        if (Owner?.Clipboard is not { } clipboard || Selected(workspace.Active.Current) is not { } sources) return;
+        await clipboard.SetTextAsync(string.Join(Environment.NewLine, sources.Select(s => s.ToString())));
+        notify(sources.Count == 1 ? $"Copied the path {sources[0]}" : $"Copied {sources.Count} paths");
+    }
+
+    /// <summary>Copies or moves files that were pasted or dropped here.</summary>
+    public async Task PutAsync(IReadOnlyList<string> paths, EntryPath folder, bool move)
+    {
+        var sources = paths.Select(EntryPath.Local).ToList();
+        if (move) sources.RemoveAll(s => folder.Equals(s.Parent));
+        if (sources.Count > 0) await RunAsync(null, move ? OperationRequest.Move(sources, folder) : OperationRequest.Copy(sources, folder));
+    }
 
     public async Task MarkAsync(bool mark)
     {
@@ -125,9 +176,10 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
         return null;
     }
 
-    private async Task RunAsync(FolderTab tab, OperationRequest request)
+    /// <param name="tab">Where the sources were marked; null when they come from elsewhere.</param>
+    private async Task RunAsync(FolderTab? tab, OperationRequest request)
     {
-        var folder = tab.Folder;
+        var folder = tab?.Folder;
         var operation = operations.Enqueue(request);
         await operation.Finished;
 
@@ -136,7 +188,7 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
         await Task.WhenAll(workspace.Panes.Select(p => p.Current.Browser).Where(b => b.Folder is { } shown && changed.Contains(shown)).Select(b => b.RefreshAsync()));
         Changed?.Invoke();
 
-        if (operation.State == OperationState.Done && folder.Equals(tab.Browser.Folder)) tab.Browser.View.Unmark(request.Sources.Select(s => s.Name));
+        if (tab is not null && operation.State == OperationState.Done && folder!.Equals(tab.Browser.Folder)) tab.Browser.View.Unmark(request.Sources.Select(s => s.Name));
         notify(Summary(operation));
         if (operation.State == OperationState.Failed) await dialogs.TellAsync("The operation stopped", operation.Errors[^1].Message);
     }

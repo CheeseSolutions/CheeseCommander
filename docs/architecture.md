@@ -31,6 +31,8 @@ CheeseCommander.App ──► CheeseCommander.Core
     all read them from the `Keymap`; a new command is one line there. Keys that belong to the file list itself (arrows,
     Enter, Space, Insert, letters) are handled in `FileList` and cannot be rebound.
   - `Operations/FileActions` is what the file commands do: ask, enqueue in `FileOperations`, refresh the panes.
+  - `Operations/FileTransfer` is files on the clipboard or dragged, with each system's own mark for "cut". Whoever
+    takes the files copies or moves them; the side they come from does nothing.
   - `Dialogs/DialogQueue` shows one question at a time inside the window; it also answers the operations'
     `IOperationPrompts` from their thread. The default answer to those never loses data, as they can appear while the user types.
   - `Controls/WorkspaceView` turns the layout tree into grids; a `PaneView` is kept as long as its pane lives.

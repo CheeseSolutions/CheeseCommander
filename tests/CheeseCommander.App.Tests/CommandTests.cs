@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using CheeseCommander.App.Commands;
 using CheeseCommander.App.Controls;
 using CheeseCommander.App.Dialogs;
+using CheeseCommander.App.Operations;
 using CheeseCommander.Core.Commands;
 using CheeseCommander.Core.Listing;
 
@@ -210,6 +211,45 @@ public sealed class CommandTests : IDisposable
         Assert.True(copy.Bounds.Height > 10);
         copy.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.Equal("Copy 'dir' to", _app.Dialog.Title);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.C, true)]
+    [InlineData(PhysicalKey.X, false)]
+    public async Task Files_go_over_the_clipboard(PhysicalKey key, bool stays)
+    {
+        Directory.CreateDirectory(_app.In("to"));
+        await _app.OpenAsync("dir", "a.txt");
+        _app.Press(key, RawInputModifiers.Control);
+        await TestWindow.UntilAsync(() => _app.ViewModel.Status?.Contains("clipboard", StringComparison.Ordinal) == true);
+        await _app.OpenAsync("to");
+        _app.Press(PhysicalKey.V, RawInputModifiers.Control);
+        await TestWindow.UntilAsync(() => _app.ViewModel.Status?.StartsWith("Finished", StringComparison.Ordinal) == true);
+        Assert.True(File.Exists(_app.In("to/a.txt")));
+        Assert.Equal(stays, File.Exists(_app.In("dir/a.txt")));
+    }
+
+    [AvaloniaFact]
+    public void The_files_of_other_linux_file_managers_are_read()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        string[] paths = ["/tmp/50% #1?.txt", "/home/é ő/a+b&c"];
+        var text = FileTransfer.GnomeText(paths, cut: true);
+        Assert.StartsWith("cut\nfile:///tmp/50%25%20%231%3F.txt\n", text, StringComparison.Ordinal);
+        Assert.Equal(paths, FileTransfer.PathsOfGnome(text));
+        Assert.Empty(FileTransfer.PathsOfGnome("copy\nsftp://host/a"));
+    }
+
+    [AvaloniaFact]
+    public async Task Dropped_files_are_moved_or_copied_and_those_that_are_there_stay()
+    {
+        var folder = CheeseCommander.Core.Files.EntryPath.Local(_app.In("dir"));
+        File.WriteAllText(_app.In("b.txt"), "b");
+        await _app.ViewModel.Files.PutAsync([_app.In("b.txt"), _app.In("dir/a.txt")], folder, move: true);
+        Assert.False(File.Exists(_app.In("b.txt")));
+        Assert.Equal(2, Directory.GetFiles(folder.Path).Length);
+        await _app.ViewModel.Files.PutAsync([_app.In("dir/a.txt")], folder, move: false);
+        Assert.Equal(3, Directory.GetFiles(folder.Path).Length);
     }
 
     [AvaloniaFact]

@@ -30,6 +30,11 @@ internal static class AppCommands
             Make(Trash, "Files", "Move to trash", () => Do(files.TrashAsync()), "F8", "Delete"),
             Make(Delete, "Files", "Delete permanently", () => Do(files.DeleteAsync()), "Shift+Delete", "Shift+F8"),
 
+            Make("clipboard.copy", "Files", "Copy to clipboard", () => Do(files.ToClipboardAsync(cut: false)), "Ctrl+C", "Ctrl+Insert"),
+            Make("clipboard.cut", "Files", "Cut to clipboard", () => Do(files.ToClipboardAsync(cut: true)), "Ctrl+X"),
+            Make("clipboard.paste", "Files", "Paste from clipboard", () => Do(files.PasteAsync()), "Ctrl+V", "Shift+Insert"),
+            Make("clipboard.path", "Files", "Copy path as text", () => Do(files.CopyPathAsync()), "Ctrl+Shift+C"),
+
             Make("mark.add", "Mark", "Mark by name", () => Do(files.MarkAsync(mark: true)), "Num +"),
             Make("mark.remove", "Mark", "Unmark by name", () => Do(files.MarkAsync(mark: false)), "Num -"),
             Make("mark.invert", "Mark", "Invert the marks", () => View().InvertFiles(), "Num *"),

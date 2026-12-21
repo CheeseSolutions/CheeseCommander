@@ -86,6 +86,29 @@ public sealed class FileListTests
         Assert.True(_view.Order.Descending);
     }
 
+    [AvaloniaFact]
+    public void The_mouse_drags_the_marked_rows_or_the_one_it_took()
+    {
+        var dragged = new List<string>();
+        _list.DragStarted += (_, entries) => dragged.Add(string.Join(' ', entries.Select(e => e.Name)));
+        _view.ToggleMark(1);
+        _view.ToggleMark(2);
+        Drag(row: 2);
+        Drag(row: 4);
+        Drag(row: 0);
+        Assert.Equal(["f0.txt f1.txt", "f3.txt"], dragged);
+    }
+
+    private void Drag(int row)
+    {
+        var point = new Point(50, FileList.HeaderHeight + ((row + 0.5) * FileList.RowHeight));
+        _window.MouseDown(point, MouseButton.Left);
+        _window.MouseMove(point + new Vector(2, 0));
+        _window.MouseMove(point + new Vector(20, 0));
+        _window.MouseMove(point + new Vector(40, 0));
+        _window.MouseUp(point + new Vector(40, 0), MouseButton.Left);
+    }
+
     private void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         _window.KeyPressQwerty(key, modifiers);
