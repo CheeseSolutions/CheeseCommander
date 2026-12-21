@@ -6,7 +6,7 @@
         xmlns:local="using:CheeseCommander.App"
         x:Class="CheeseCommander.App.MainWindow"
         x:DataType="local:MainViewModel"
-        Title="CheeseCommander" Width="960" Height="640" MinWidth="560" MinHeight="400"
+        Title="CheeseCommander" Width="1200" Height="760" MinWidth="560" MinHeight="400"
         Background="{DynamicResource Background}">
   <!-- Frame: a 1 px outline on Linux; RootPanel also holds the resize grips (CheeseWindowChrome, MainWindow.axaml.cs). -->
   <Border Name="Frame">
@@ -65,14 +65,7 @@
           <u:WhatsNewView DataContext="{Binding Updates}" />
         </Border>
 
-        <!-- TODO: the panes. -->
-        <DockPanel>
-          <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}"
-                  BorderThickness="0,0,0,1" Padding="8,4">
-            <TextBlock Name="FolderText" Text="{Binding FolderText}" TextTrimming="PathSegmentEllipsis" />
-          </Border>
-          <c:FileList Name="Files" />
-        </DockPanel>
+        <c:WorkspaceView Name="WorkspaceView" />
       </DockPanel>
     </Panel>
   </Border>

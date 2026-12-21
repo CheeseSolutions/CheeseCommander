@@ -64,6 +64,14 @@ public sealed class LocalFileSystemTests : IDisposable
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => _files.ListAsync(Folder.Child("nope"), Cancellation));
 
     [Fact]
+    public async Task Knows_the_free_space()
+    {
+        var space = await _files.SpaceAsync(Folder);
+        Assert.NotNull(space);
+        Assert.InRange(space.Free, 1, space.Total);
+    }
+
+    [Fact]
     public async Task Makes_a_folder_once()
     {
         await _files.CreateFolderAsync(Folder.Child("new"));

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using CheeseCommander.Core.Workspaces;
 using CheeseSolutions.Avalonia;
 
 namespace CheeseCommander.App;
@@ -14,6 +15,9 @@ public sealed class Settings
 
     /// <summary>The main window's last size, position and state (CheeseSolutions.Avalonia).</summary>
     public WindowPlacement? Window { get; set; }
+
+    /// <summary>The panes and tabs of the last run; null gives two panes.</summary>
+    public LayoutState? Layout { get; set; }
 
     /// <summary>An AppImage not in the applications menu said so once, on start.</summary>
     public bool DesktopEntryHinted { get; set; }

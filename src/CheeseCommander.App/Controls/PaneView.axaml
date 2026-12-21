@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cs="using:CheeseSolutions.Avalonia"
+             xmlns:c="using:CheeseCommander.App.Controls"
+             x:Class="CheeseCommander.App.Controls.PaneView">
+  <!-- The view fills in the texts itself (PaneView.axaml.cs): a pane's model is not a view model. -->
+  <UserControl.Styles>
+    <Style Selector="Border.tab">
+      <Setter Property="Padding" Value="10,0,4,0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+      <Setter Property="MaxWidth" Value="200" />
+    </Style>
+    <Style Selector="Border.tab TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+    </Style>
+    <Style Selector="Border.tab:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+    </Style>
+    <Style Selector="Border.tab.current">
+      <Setter Property="Background" Value="{DynamicResource Background}" />
+    </Style>
+    <Style Selector="Border.tab.current TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Button.small">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <!-- The active pane: a tinted path and an accent line; the target of copies says so in words. -->
+    <Style Selector="Border#PathRow">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+    </Style>
+    <Style Selector="c|PaneView.active Border#PathRow">
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Border#Drop">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="c|PaneView.drop Border#Drop">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="TextBox#PathBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Height="28" Background="{DynamicResource Surface}"
+              BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+        <DockPanel>
+          <Button Name="MenuButton" DockPanel.Dock="Right" Classes="flat small" ToolTip.Tip="Pane">
+            <cs:Icon Data="{x:Static cs:Icons.Ellipsis}" Width="14" Height="14" />
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Name="SplitRightItem" Header="Split right" />
+                <MenuItem Name="SplitDownItem" Header="Split down" />
+                <Separator />
+                <MenuItem Name="ClosePaneItem" Header="Close pane" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <Button Name="AddButton" DockPanel.Dock="Right" Classes="flat small" ToolTip.Tip="New tab (Ctrl+T)">
+            <cs:Icon Data="{x:Static cs:Icons.Plus}" Width="14" Height="14" />
+          </Button>
+          <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+            <StackPanel Name="TabStrip" Orientation="Horizontal" />
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+      <Border Name="PathRow" DockPanel.Dock="Top" BorderThickness="0,0,0,1">
+        <DockPanel>
+          <TextBlock Name="TargetText" DockPanel.Dock="Right" Classes="muted" Text="Target" Margin="8,0" VerticalAlignment="Center"
+                     ToolTip.Tip="Copies and moves from the active pane go here" />
+          <TextBox Name="PathBox" />
+        </DockPanel>
+      </Border>
+      <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}"
+              BorderThickness="0,1,0,0" Padding="8,3">
+        <DockPanel>
+          <TextBlock Name="SpaceText" DockPanel.Dock="Right" Classes="muted" FontSize="12" Margin="8,0,0,0" />
+          <cs:Icon Name="ProblemIcon" DockPanel.Dock="Left" Data="{x:Static cs:Icons.TriangleAlert}" Width="13" Height="13" Margin="0,0,6,0"
+                   Stroke="{DynamicResource Warning}" />
+          <TextBlock Name="SummaryText" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+      </Border>
+      <c:FileList Name="Files" />
+    </DockPanel>
+    <Border Name="Drop" IsHitTestVisible="False" />
+  </Panel>
+</UserControl>
