@@ -61,6 +61,41 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Same(third, _workspace.Active);
     }
 
+    [Theory]
+    [InlineData(Side.Left, false, true)]
+    [InlineData(Side.Right, false, false)]
+    [InlineData(Side.Top, true, true)]
+    [InlineData(Side.Bottom, true, false)]
+    public void A_tab_splits_off_to_a_side_of_its_pane(Side side, bool down, bool first)
+    {
+        var (left, right) = (Left, Right);
+        var tab = _workspace.AddTab(left);
+        _workspace.SplitOff(left, tab, left, side);
+
+        var added = _workspace.Active;
+        Assert.Same(tab, Assert.Single(added.Tabs));
+        Assert.Single(left.Tabs);
+        Assert.Equal(down, added.Parent!.IsDown);
+        Assert.Equal(first ? [added, left, right] : [left, added, right], _workspace.Panes);
+
+        // The only tab has nothing to split from.
+        _workspace.SplitOff(added, tab, added, side);
+        Assert.Equal(3, _workspace.Panes.Count());
+    }
+
+    [Fact]
+    public void Splitting_off_the_last_tab_next_to_another_pane_closes_its_own()
+    {
+        var (left, right) = (Left, Right);
+        var tab = left.Current;
+        _workspace.SplitOff(left, tab, right, Side.Bottom);
+        Assert.Equal([right, _workspace.Active], _workspace.Panes);
+        Assert.Same(tab, _workspace.Active.Current);
+        Assert.True(Assert.IsType<Split>(_workspace.Root).IsDown);
+        Assert.Null(_workspace.Root.Parent);
+        Assert.Same(right, _workspace.Target);
+    }
+
     [Fact]
     public void Tabs_open_next_to_the_current_one_and_close_to_their_neighbour()
     {

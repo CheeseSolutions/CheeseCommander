@@ -99,6 +99,33 @@ public sealed class WorkspaceViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_tab_dropped_at_the_edge_of_the_only_pane_splits_it()
+    {
+        _workspace.Close(Right);
+        var tab = _workspace.AddTab(Left);
+        Dispatcher.UIThread.RunJobs();
+        var pane = Left;
+        var from = CenterOf(Tabs(pane).Children[1].GetVisualDescendants().OfType<TextBlock>().First());
+
+        // The middle of its own list is not a place to drop it.
+        _window.MouseDown(from, MouseButton.Left);
+        _window.MouseMove(CenterOf(List(pane)));
+        Assert.DoesNotContain("drop", _view.ViewOf(pane).Classes);
+
+        var edge = List(pane).TranslatePoint(new Point(List(pane).Bounds.Width - 20, 200), _window)!.Value;
+        _window.MouseMove(edge);
+        Assert.Contains("drop", _view.ViewOf(pane).Classes);
+        _window.MouseUp(edge, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(pane, Left);
+        Assert.Single(pane.Tabs);
+        Assert.Same(tab, Assert.Single(Right.Tabs));
+        Assert.True(HasFocus(Right));
+        Assert.DoesNotContain("drop", _view.ViewOf(pane).Classes);
+    }
+
+    [AvaloniaFact]
     public async Task A_typed_path_is_opened_and_a_wrong_one_explained()
     {
         var path = _view.ViewOf(Left).FindControl<TextBox>("PathBox")!;
