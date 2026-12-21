@@ -1,7 +1,6 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/CheeseCommander.App/CheeseCommander.App.csproj" />
-    <Project Path="src/CheeseCommander.Cli/CheeseCommander.Cli.csproj" />
     <Project Path="src/CheeseCommander.Core/CheeseCommander.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">

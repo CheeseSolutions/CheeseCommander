@@ -2,7 +2,8 @@
 
 @.claude/suite.md
 
-TODO: one paragraph on what CheeseCommander is. Stack: .NET 11, C#, Native AOT, Avalonia with CheeseSolutions.Avalonia
+CheeseCommander is a keyboard-first file manager with split panes and tabs for Linux, Windows and macOS, in the
+tradition of Total Commander. Stack: .NET 11, C#, Native AOT, Avalonia with CheeseSolutions.Avalonia
 (suite theme, icons, window chrome, update banner).
 
 The suite's rules for working here (git, checks, CI, releases) are in `.claude/suite.md`, imported above; the
@@ -25,7 +26,6 @@ dotnet cheese changes add --type added --summary "…" # a changelog fragment (o
 |---|---|
 | `src/CheeseCommander.Core` | The headless domain and the app's API: no UI references, AOT-compatible |
 | `src/CheeseCommander.App` | The app: composition (`AppMain`: folders, log, settings, updater), `App` (theme), `MainWindow` + `MainViewModel` |
-| `src/CheeseCommander.Cli` | A headless command line over the Core (if present) |
 | `tests/` | One xUnit v3 test project per project with logic (Microsoft.Testing.Platform) |
 
 ## Rules

@@ -64,8 +64,8 @@
           <u:WhatsNewView DataContext="{Binding Updates}" />
         </Border>
 
-        <!-- TODO: CheeseCommander's content. -->
-        <TextBlock Name="Placeholder" Classes="muted" FontSize="15" Text="{Binding Greeting}"
+        <!-- TODO: the panes. -->
+        <TextBlock Name="Placeholder" Classes="muted" FontSize="15" Text="No folder is open."
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
       </DockPanel>
     </Panel>

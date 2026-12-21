@@ -1,0 +1,17 @@
+namespace CheeseCommander.Core.Files;
+
+/// <summary>A place with folders: the local disk, later archives and remote servers.</summary>
+public interface IFileSystem
+{
+    /// <summary>Everything directly in the folder, hidden entries too, in no particular order.</summary>
+    /// <exception cref="IOException">The folder does not exist or cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The user may not read the folder.</exception>
+    Task<IReadOnlyList<FileEntry>> ListAsync(EntryPath folder, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Calls <paramref name="changed"/> after something directly in the folder changes, until disposed. Bursts are
+    /// merged into few calls, which arrive on a background thread.
+    /// </summary>
+    /// <returns>Null when the folder cannot be watched: it is then only refreshed on request.</returns>
+    IDisposable? Watch(EntryPath folder, Action changed);
+}
