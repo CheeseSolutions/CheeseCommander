@@ -47,6 +47,7 @@ public sealed partial class PaneView : UserControl
         PathBox.LostFocus += (_, _) => ShowPath();
         GotFocus += (_, _) => _workspace.Activate(Pane);
         Files.Opened += entry => FileOpened?.Invoke(this, entry);
+        Files.SizeRequested += folder => _ = Pane.Current.Browser.MeasureAsync([folder]);
         Files.ContextFlyout = rowMenu;
         Files.DragStarted += OnDragStarted;
         DragDrop.SetAllowDrop(Files, true);

@@ -13,7 +13,7 @@ CheeseCommander.App ──► CheeseCommander.Core
     the trash do not wait for them. An
     `OperationRunner` first reads the source tree, then works through it, and asks about conflicts and errors through
     `IOperationPrompts`. Files are written under a temporary name (`.*.cheesecommander-part`) and renamed when complete.
-  - `Listing`: `FolderView` is what a file list shows (rows, cursor, marks, order, filter); `FolderBrowser` walks through
+  - `Listing`: `FolderView` is what a file list shows (rows, cursor, marks, order, filter, folder sizes once asked for); `FolderBrowser` walks through
     folders and keeps the view up to date from the watcher.
   - `Workspaces`: `Workspace` is the window's layout as a tree (`Split`, `Pane` with `FolderTab`s), the active pane and
     the target of copies (the pane used before it). `LayoutState` is its saved form, in the settings.

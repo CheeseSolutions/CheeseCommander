@@ -12,6 +12,8 @@ public sealed class FolderView
     public static readonly FileEntry Up = new() { Name = "..", IsFolder = true };
 
     private readonly HashSet<string> _marked = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _measuring = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _folderSizes = new(StringComparer.Ordinal);
     private IReadOnlyList<FileEntry> _entries = [];
     private FileEntry[] _rows = [];
     private bool _hasUp;
@@ -43,10 +45,29 @@ public sealed class FolderView
 
     public bool IsMarked(FileEntry entry) => _marked.Contains(entry.Name);
 
+    /// <summary>The folder's size is being added up.</summary>
+    public bool IsMeasuring(FileEntry entry) => _measuring.Contains(entry.Name);
+
+    internal void StartMeasuring(string folder)
+    {
+        _measuring.Add(folder);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Shows a folder's size, until it is measured again or another folder is shown.</summary>
+    internal void SetFolderSize(string folder, long size)
+    {
+        _measuring.Remove(folder);
+        _folderSizes[folder] = size;
+        Refresh(_entries);
+    }
+
     /// <summary>Another folder: nothing is marked, and the cursor starts at the top or on the given name.</summary>
     public void Show(IReadOnlyList<FileEntry> entries, bool hasUp, string? cursorOn = null)
     {
         _marked.Clear();
+        _measuring.Clear();
+        _folderSizes.Clear();
         _hasUp = hasUp;
         Filter = "";
         Cursor = -1;
@@ -171,7 +192,8 @@ public sealed class FolderView
     {
         _entries = entries;
         var shown = Order.Sort(entries.Where(
-            e => (ShowHidden || !e.IsHidden) && (Filter.Length == 0 || e.Name.Contains(Filter, StringComparison.OrdinalIgnoreCase))));
+            e => (ShowHidden || !e.IsHidden) && (Filter.Length == 0 || e.Name.Contains(Filter, StringComparison.OrdinalIgnoreCase)))
+            .Select(e => e.IsFolder && _folderSizes.TryGetValue(e.Name, out var size) ? e with { Size = size } : e));
         _rows = _hasUp ? [Up, .. shown] : shown;
 
         // A mark nobody can see must not be deleted by a command.

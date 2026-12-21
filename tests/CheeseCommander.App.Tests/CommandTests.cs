@@ -354,6 +354,18 @@ public sealed class CommandTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Space_marks_a_folder_and_shows_its_size()
+    {
+        File.WriteAllBytes(_app.In("dir/big"), new byte[5000]);
+        var expected = Directory.GetFiles(_app.In("dir"), "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        await _app.OpenAsync("", "dir");
+        _app.Press(PhysicalKey.Space);
+        Assert.Equal(1, View.MarkedCount);
+        await TestWindow.UntilAsync(() => View.Current?.Size == expected);
+        Assert.False(View.IsMeasuring(View.Current!));
+    }
+
+    [AvaloniaFact]
     public async Task Closing_asks_while_files_are_worked_on()
     {
         Directory.CreateDirectory(_app.In("to"));

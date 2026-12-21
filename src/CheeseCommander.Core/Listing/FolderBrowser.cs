@@ -11,6 +11,7 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
     private readonly Stack<EntryPath> _back = new();
     private readonly Stack<EntryPath> _forward = new();
     private IDisposable? _watch;
+    private CancellationTokenSource _measuring = new();
     private int _request;
     private bool _disposed;
 
@@ -71,6 +72,7 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
                 _back.Push(Folder);
                 _forward.Clear();
             }
+            StopMeasuring();
             Folder = folder;
             Problem = null;
             View.Show(entries, folder.Parent is not null, cursorOn);
@@ -103,6 +105,38 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
     {
         _disposed = true;
         _watch?.Dispose();
+        _measuring.Cancel();
+        _measuring.Dispose();
+    }
+
+    /// <summary>Adds up the sizes of folders in this one, one after another. Going to another folder stops it.</summary>
+    public async Task MeasureAsync(IEnumerable<FileEntry> entries)
+    {
+        if (Folder is not { } folder || _disposed) return;
+        var names = entries.Where(e => e.IsFolder && e != FolderView.Up && !View.IsMeasuring(e)).Select(e => e.Name).ToList();
+        var cancel = _measuring.Token;
+        foreach (var name in names) View.StartMeasuring(name);
+        try
+        {
+            foreach (var name in names)
+            {
+                var size = await FolderSize.MeasureAsync(files, folder.Child(name), cancel);
+                // It can have been cancelled between its end and here.
+                if (cancel.IsCancellationRequested) return;
+                View.SetFolderSize(name, size);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Another folder is shown.
+        }
+    }
+
+    private void StopMeasuring()
+    {
+        _measuring.Cancel();
+        _measuring.Dispose();
+        _measuring = new CancellationTokenSource();
     }
 
     private async Task<bool> StepAsync(Stack<EntryPath> from, Stack<EntryPath> to)

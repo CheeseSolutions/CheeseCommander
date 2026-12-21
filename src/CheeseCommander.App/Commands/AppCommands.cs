@@ -58,6 +58,7 @@ internal static class AppCommands
             Everywhere("view.filter", "View", "Quick filter", app.RequestFilter, "Ctrl+S"),
             Everywhere("view.hidden", "View", "Show or hide hidden files", app.ToggleHidden, "Ctrl+H"),
             Make("view.refresh", "View", "Refresh", () => Do(Browser().RefreshAsync()), "Ctrl+R", "F2"),
+            Make("view.folderSizes", "View", "Sizes of all folders", () => Do(Browser().MeasureAsync(Rows().Rows)), "Alt+Shift+Enter"),
             Make("view.sortName", "View", "Sort by name", () => Rows().SortBy(SortColumn.Name), "Ctrl+F3"),
             Make("view.sortExtension", "View", "Sort by extension", () => Rows().SortBy(SortColumn.Extension), "Ctrl+F4"),
             Make("view.sortModified", "View", "Sort by date", () => Rows().SortBy(SortColumn.Modified), "Ctrl+F5"),

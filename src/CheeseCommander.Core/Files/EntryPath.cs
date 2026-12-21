@@ -24,6 +24,9 @@ public sealed class EntryPath : IEquatable<EntryPath>
     /// <summary>The file this path is inside of; null on the local disk.</summary>
     public EntryPath? Container { get; }
 
+    /// <summary>Linux shows its inner state as files there; some are endless.</summary>
+    internal bool IsMadeUp => OperatingSystem.IsLinux() && Container is null && Path is ("/proc" or "/sys");
+
     /// <summary>The last part of the path; the path itself for a disk's root.</summary>
     public string Name
     {

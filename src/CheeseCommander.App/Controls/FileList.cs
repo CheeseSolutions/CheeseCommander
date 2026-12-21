@@ -53,6 +53,9 @@ public sealed class FileList : Control
     /// <summary>Enter or a double click on a row.</summary>
     public event Action<FileEntry>? Opened;
 
+    /// <summary>A folder was marked with Space, which also asks for its size.</summary>
+    public event Action<FileEntry>? SizeRequested;
+
     /// <summary>The mouse drags these rows away: the marked ones when it took one of them, otherwise the one it took.</summary>
     public event Action<PointerPressedEventArgs, IReadOnlyList<FileEntry>>? DragStarted;
 
@@ -171,6 +174,7 @@ public sealed class FileList : Control
         else if (e.Key == Key.Space && !shift && !IsTyping)
         {
             view.ToggleMark(view.Cursor);
+            if (view.Current is { IsFolder: true } folder && view.IsMarked(folder)) SizeRequested?.Invoke(folder);
         }
         else if (e.Key == Key.Enter && !shift && view.Current is { } current)
         {
@@ -311,7 +315,7 @@ public sealed class FileList : Control
         DrawText(context, name, text, nameStart, columns.Name - nameStart, area);
         DrawText(context, extension, muted, columns.Name, columns.Extension, area);
         if (entry == FolderView.Up) return;
-        DrawText(context, entry.Size is { } size ? SizeText.Format(size) : "", muted, columns.Name + columns.Extension, columns.Size, area, right: true);
+        DrawText(context, view.IsMeasuring(entry) ? "…" : entry.Size is { } size ? SizeText.Format(size) : "", muted, columns.Name + columns.Extension, columns.Size, area, right: true);
         DrawText(
             context,
             entry.Modified.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
