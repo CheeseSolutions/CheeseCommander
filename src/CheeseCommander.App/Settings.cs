@@ -25,6 +25,9 @@ public sealed class Settings
     /// <summary>The program F4 opens files with, and its arguments; empty for the system's own choice.</summary>
     public string Editor { get; set; } = "";
 
+    /// <summary>The terminal app, and its arguments; empty for the first one that is found.</summary>
+    public string Terminal { get; set; } = "";
+
     /// <summary>The folders in the places menu, in the user's order.</summary>
     public List<string> Bookmarks { get; set; } = [];
 

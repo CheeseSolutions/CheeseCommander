@@ -7,6 +7,7 @@
         xmlns:d="using:CheeseCommander.App.Dialogs"
         xmlns:o="using:CheeseCommander.App.Operations"
         xmlns:f="using:CheeseCommander.App.Search"
+        xmlns:t="using:CheeseCommander.App.Terminal"
         xmlns:v="using:CheeseCommander.App.Viewing"
         xmlns:s="using:CheeseCommander.App.Shortcuts"
         xmlns:local="using:CheeseCommander.App"
@@ -61,6 +62,8 @@
           </ItemsControl>
         </Border>
 
+        <t:CommandLineView DockPanel.Dock="Bottom" Name="CommandLineView" DataContext="{Binding CommandLine}" />
+
         <!-- Status bar -->
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}"
                 BorderThickness="0,1,0,0" Padding="10,3">
@@ -98,6 +101,8 @@
             <Button Name="ShortcutsButton" Content="Keyboard shortcuts…" Command="{Binding OpenShortcuts}" />
             <TextBlock Classes="muted" Text="Editor for F4" Margin="0,8,0,0" />
             <TextBox Name="EditorBox" Text="{Binding Editor, UpdateSourceTrigger=LostFocus}" PlaceholderText="The system's default, or e.g. code -n" />
+            <TextBlock Classes="muted" Text="Terminal" Margin="0,8,0,0" />
+            <TextBox Name="TerminalBox" Text="{Binding Terminal, UpdateSourceTrigger=LostFocus}" PlaceholderText="The first one found, or e.g. kitty" />
             <TextBlock Classes="muted" Text="Updates" Margin="0,8,0,0" />
             <TextBlock Text="{Binding Updates.ModeText}" TextWrapping="Wrap" />
             <CheckBox Content="Check for updates on start" IsChecked="{Binding Updates.CheckOnStart}" IsVisible="{Binding Updates.CanCheck}" />

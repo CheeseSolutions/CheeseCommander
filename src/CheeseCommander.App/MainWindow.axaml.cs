@@ -40,6 +40,8 @@ public sealed partial class MainWindow : Window
         viewModel.Files.Owner = this;
         WorkspaceView.Dropped += (paths, folder, move) => viewModel.Watch(viewModel.Files.PutAsync(paths, folder, move));
         viewModel.PlacesRequested += pane => viewModel.Watch(WorkspaceView.ViewOf(pane).OpenPlacesAsync());
+        viewModel.CommandLineRequested += CommandLineView.FocusInput;
+        CommandLineView.Left += WorkspaceView.FocusActive;
         viewModel.PathRequested += WorkspaceView.EditPath;
         viewModel.FilterRequested += WorkspaceView.EditFilter;
         viewModel.Files.Changed += WorkspaceView.UpdateSpace;
@@ -103,6 +105,7 @@ public sealed partial class MainWindow : Window
         ViewerView.IsVisible = page == Page.Viewer;
         // Hidden panes cannot take the focus back.
         WorkspaceView.IsVisible = page == Page.None;
+        CommandLineView.IsVisible = page == Page.None;
         TakeFocus(page);
     }
 
