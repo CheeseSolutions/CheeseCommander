@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:cs="using:CheeseSolutions.Avalonia"
         xmlns:u="using:CheeseSolutions.Avalonia.Updates"
+        xmlns:c="using:CheeseCommander.App.Controls"
         xmlns:local="using:CheeseCommander.App"
         x:Class="CheeseCommander.App.MainWindow"
         x:DataType="local:MainViewModel"
@@ -65,8 +66,13 @@
         </Border>
 
         <!-- TODO: the panes. -->
-        <TextBlock Name="Placeholder" Classes="muted" FontSize="15" Text="No folder is open."
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <DockPanel>
+          <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}"
+                  BorderThickness="0,0,0,1" Padding="8,4">
+            <TextBlock Name="FolderText" Text="{Binding FolderText}" TextTrimming="PathSegmentEllipsis" />
+          </Border>
+          <c:FileList Name="Files" />
+        </DockPanel>
       </DockPanel>
     </Panel>
   </Border>

@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using CheeseCommander.Core.Files;
+using CheeseCommander.Core.Listing;
 using CheeseSolutions.Avalonia;
 using CheeseSolutions.Avalonia.Updates;
 
@@ -23,10 +25,33 @@ public sealed class MainWindowTests : IDisposable
         var window = new MainWindow(app, new MainViewModel(app, CurrentApp.Themes));
         window.Show();
 
-        Assert.Equal("No folder is open.", window.FindControl<TextBlock>("Placeholder")!.Text);
         Assert.False(window.GetVisualDescendants().OfType<UpdateBanner>().Single().IsVisible);
         Assert.False(window.FindControl<Border>("SettingsPanel")!.IsVisible);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Walks_into_folders_and_opens_files()
+    {
+        Directory.CreateDirectory(Path.Combine(_home, "dir"));
+        File.WriteAllText(Path.Combine(_home, "dir", "a.txt"), "");
+        using var app = AppMain.Start(Paths, new NoUpdateService());
+        using var viewModel = new MainViewModel(app, CurrentApp.Themes);
+        string? opened = null;
+        viewModel.OpenFile = path =>
+        {
+            opened = path;
+            return Task.FromResult(false);
+        };
+
+        await viewModel.Browser.OpenAsync(EntryPath.Local(_home));
+        await viewModel.OpenEntryAsync(viewModel.Browser.View.Rows.Single(r => r.Name == "dir"));
+        Assert.Equal(Path.Combine(_home, "dir"), viewModel.FolderText);
+        await viewModel.OpenEntryAsync(viewModel.Browser.View.Rows.Single(r => r.Name == "a.txt"));
+        Assert.Equal(Path.Combine(_home, "dir", "a.txt"), opened);
+        Assert.Contains("could not be opened", viewModel.Status, StringComparison.Ordinal);
+        await viewModel.OpenEntryAsync(FolderView.Up);
+        Assert.Equal(_home, viewModel.FolderText);
     }
 
     [AvaloniaFact]

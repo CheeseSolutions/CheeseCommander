@@ -1,5 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Avalonia.Threading;
+using CheeseCommander.Core.Files;
+using CheeseCommander.Core.Listing;
 using CheeseSolutions.Avalonia;
 using CheeseSolutions.Avalonia.Updates;
 using CheeseSolutions.Platform;
@@ -7,7 +10,7 @@ using CheeseSolutions.Platform;
 namespace CheeseCommander.App;
 
 /// <summary>The main window's state: the settings panel, the update banner and the app's notices.</summary>
-internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost
+internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisposable
 {
     private readonly AppMain _app;
     private readonly CheeseTheme _theme;
@@ -20,6 +23,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost
         _theme = theme;
         Updates = new UpdateBannerViewModel(AppMain.UpdaterOptions, app.Updates, this);
         MenuEntry = new DesktopEntryViewModel(LauncherEntry, typeof(MainViewModel).Assembly, Notify);
+        Browser.Changed += () =>
+        {
+            Raise(nameof(FolderText));
+            Status = Browser.Problem;
+        };
     }
 
     /// <summary>
@@ -32,6 +40,10 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Title { get; } = CheeseApp.Name;
+
+    public FolderBrowser Browser { get; } = new(new LocalFileSystem(), action => Dispatcher.UIThread.Post(action));
+
+    public string FolderText => Browser.Folder?.ToString() ?? "";
 
     public string VersionText { get; } = $"{CheeseApp.Name} {CheeseApp.Version}";
 
@@ -77,6 +89,29 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost
         get => _status;
         private set => Set(ref _status, value);
     }
+
+    /// <summary>Opens a file in its default app; the window sets it (its launcher).</summary>
+    public Func<string, Task<bool>>? OpenFile { get; set; }
+
+    /// <summary>Goes into a folder, or opens a file.</summary>
+    public async Task OpenEntryAsync(FileEntry entry)
+    {
+        if (Browser.Folder is not { } folder) return;
+        if (entry == FolderView.Up)
+        {
+            await Browser.UpAsync();
+        }
+        else if (entry.IsFolder)
+        {
+            await Browser.OpenAsync(folder.Child(entry.Name));
+        }
+        else if (OpenFile is { } open && !await open(folder.Child(entry.Name).Path))
+        {
+            Notify($"'{entry.Name}' could not be opened.");
+        }
+    }
+
+    public void Dispose() => Browser.Dispose();
 
     /// <summary>Opens a web page; the window sets it (its launcher).</summary>
     public Func<string, Task>? OpenUrl { get; set; }
