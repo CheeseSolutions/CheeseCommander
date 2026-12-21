@@ -181,6 +181,26 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Null(workspace.Active.Current.Browser.Problem);
     }
 
+    [Fact]
+    public async Task Going_elsewhere_while_a_tab_opens_is_not_undone()
+    {
+        var (slow, music) = (new TaskCompletionSource(), new TaskCompletionSource());
+        _files.Folders[Home.Child("slow")] = [];
+        _files.Folders[Home.Child("music")] = [];
+        _files.Delays[Home.Child("slow")] = slow.Task;
+        _files.Delays[Home.Child("music")] = music.Task;
+        using var workspace = Create(new LayoutState { Tabs = [new TabState(Home.Child("slow").Path)] });
+        var tab = workspace.Active.Current;
+
+        var opening = tab.EnsureOpenAsync();
+        var going = tab.Browser.OpenAsync(Home.Child("music"));
+        slow.SetResult();
+        await opening;
+        music.SetResult();
+        Assert.True(await going);
+        Assert.Equal(Home.Child("music"), tab.Folder);
+    }
+
     public void Dispose() => _workspace.Dispose();
 
     private Workspace Create(LayoutState? state) => Workspace.Create(_files, action => action(), state, Home);
