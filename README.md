@@ -20,7 +20,9 @@ keys and the speed, adds tabs and as many panes as you like, and is the same app
 - **Panes and tabs:** split any pane to the right or down, drag tabs between panes or out to a new one. The layout comes
   back on the next start.
 - **The keys you know:** F3 view, F4 edit, F5 copy, F6 move, F7 new folder, F8 trash, Insert and Space to mark, Num + to
-  mark by name. Every shortcut can be changed (F1), and typing jumps to a name.
+  mark by name. Typing jumps to a name.
+- **Command palette** (F1): find any command by a part of its name, run it, and see its keys. Every shortcut can
+  be changed (Ctrl+K).
 - **Copying you can trust:** operations run in the background with progress, pause and cancel. Conflicts ask first, and
   a copy that is cut off leaves no half file behind.
 - **Search** by name and by the text in files (Ctrl+F), and a quick filter for the current folder (Ctrl+S).

@@ -5,47 +5,55 @@ CheeseCommander.App ──► CheeseCommander.Core
 ```
 
 - **CheeseCommander.Core**: the domain. No UI references; AOT-compatible; this is the app's API.
-  - `Files`: `IFileSystem` lists and watches folders (`LocalFileSystem` is the disk). An `EntryPath` is a local path or
-    a path inside a container file, so archives can be browsed like folders later. `EntryOrder` sorts a listing;
-    names go by
-    the user's language, with numbers by value.
-  - `Operations`: `FileOperations` runs copies, moves and deletes one after another on its own thread; renames in place and
-    the trash do not wait for them. An
-    `OperationRunner` first reads the source tree, then works through it, and asks about conflicts and errors through
-    `IOperationPrompts`. Files are written under a temporary name (`.*.cheesecommander-part`) and renamed when complete.
-  - `Listing`: `FolderView` is what a file list shows (rows, cursor, marks, order, filter, folder sizes once asked for); `FolderBrowser` walks through
-    folders and keeps the view up to date from the watcher.
+  - `Files`: `IFileSystem` lists and watches folders and opens files (`LocalFileSystem` is the disk). An `EntryPath` is a
+    local path or a path inside a container file, so archives can be browsed like folders later. `EntryOrder` sorts a
+    listing; names go by the user's language, with numbers by value. `FolderSize` adds up a folder, `FileKinds` tells a
+    file's kind by its extension, and `NameMasks` reads masks such as `*.jpg; *.png`.
+  - `Operations`: `FileOperations` runs copies, moves and deletes one after another on its own thread; renames in place
+    and the trash do not wait for them. An `OperationRunner` first reads the source tree, then works through it, and
+    asks about conflicts and errors through `IOperationPrompts`. Files are written under a temporary name
+    (`.*.cheesecommander-part`) and renamed when complete.
+  - `Listing`: `FolderView` is what a file list shows (rows, cursor, marks, order, filter, and folder sizes once asked
+    for); `FolderBrowser` walks through folders and keeps the view up to date from the watcher.
   - `Workspaces`: `Workspace` is the window's layout as a tree (`Split`, `Pane` with `FolderTab`s), the active pane and
     the target of copies (the pane used before it). `LayoutState` is its saved form, in the settings.
   - `Commands`: a `Command` is anything the user can do; the `Keymap` says which `Shortcut`s run it, from the defaults
-    and the user's changes (only those are saved). A shortcut belongs to one command at most.
-  - `Search`: a `FileSearch` walks the folders below one, by name and by the text in the files. It does not follow links.
+    and the user's changes (only those are saved). A shortcut belongs to one command at most. `CommandSearch` finds
+    commands by parts of words, for the palette.
+  - `Search`: a `FileSearch` walks the folders below one, by name and by the text in the files. It does not follow
+    links.
   - `Viewing`: `FileText` turns the part of a file that is on the screen into rows of text or hex; places are byte
     offsets, so the file's size does not matter.
-  - `Programs`: `ProgramCall` is a program with arguments as the user types it, such as the editor; `ShellCommand` runs a
-    line in the user's shell and captures its output; `Terminals` finds a terminal app.
-  - `Commands/CommandSearch` finds commands by parts of words, for the palette (F1).
+  - `Programs`: `ProgramCall` is a program with arguments as the user types it, such as the editor; `ShellCommand` runs
+    a line in the user's shell and captures its output; `Terminals` finds a terminal app; `Programs` says which files
+    Enter runs itself.
   - `Places`: `Drives` lists the disks a person would look for, and does not wait for a network drive that is gone.
   - `Native`: the P/Invokes: rename without the silent copy, cloning, `CopyFileEx`, and the three systems' trash
     (`ITrash`, which never deletes for good).
 - **CheeseCommander.App**: `Program` runs the updater's startup hooks, then `AppMain` composes the app from the CheeseHub
   runtime packages: `AppPaths` (folders), `AppLog` (rolling log), `JsonSettingsStore<Settings>` (settings),
   `UpdateFlow` (updates); then Avalonia starts `App` (CheeseTheme: the suite palette and accent) and `MainWindow`
-  (CheeseSolutions.Avalonia window chrome, `WindowPlacement`, update banner and What's new) on `MainViewModel`.
+  (CheeseSolutions.Avalonia window chrome, `WindowPlacement`, update banner and What's new) on `MainViewModel`. Paths
+  given on the command line open in tabs.
   - `Controls/FileList` draws the visible rows of a `FolderView` itself: no item containers, so a folder of 100,000
-    entries costs as much per frame as a small one.
-  - `Controls/EntryIcons` gives each `FileKind` (Core, by extension) its glyph and colour; the OS's icon theme is not used.
-  - `Commands/AppCommands` lists all commands. The window's key handler, the menus, the key bar and the shortcuts page
-    all read them from the `Keymap`; a new command is one line there. Keys that belong to the file list itself (arrows,
-    Enter, Space, Insert, letters) are handled in `FileList` and cannot be rebound.
-  - A `Page` (shortcuts, search, viewer) takes the place of the panes for a while; its view is an `IPageView`, which gets every
-    key of the window. Commands from a menu bring the panes back first.
+    entries costs as much per frame as a small one. `Controls/EntryIcons` gives each `FileKind` its glyph and colour;
+    the OS's icon theme is not used.
+  - `Controls/WorkspaceView` turns the layout tree into grids; a `PaneView` is kept as long as its pane lives.
+  - `Commands/AppCommands` lists all commands. The window's key handler, the menus, the key bar, the palette and the
+    shortcuts page all read them from the `Keymap`; a new command is one line there. Keys that belong to the file list
+    itself (arrows, Enter, Space, Insert, letters) are handled in `FileList` and cannot be rebound.
+  - `Palette` is the command palette (F1) over the window. It gets every key while it is open; what is chosen runs on
+    what was there before.
+  - A `Page` (shortcuts, search, viewer) takes the place of the panes for a while; its view is an `IPageView`, which
+    gets every key of the window. Commands from a menu bring the panes back first. `Shortcuts`, `Search` and `Viewing`
+    hold the three pages; the viewer draws its rows itself (`TextCanvas`), like the file list.
+  - `Terminal` is the command line at the bottom and its output.
   - `Operations/FileActions` is what the file commands do: ask, enqueue in `FileOperations`, refresh the panes.
   - `Operations/FileTransfer` is files on the clipboard or dragged, with each system's own mark for "cut". Whoever
     takes the files copies or moves them; the side they come from does nothing.
   - `Dialogs/DialogQueue` shows one question at a time inside the window; it also answers the operations'
-    `IOperationPrompts` from their thread. The default answer to those never loses data, as they can appear while the user types.
-  - `Controls/WorkspaceView` turns the layout tree into grids; a `PaneView` is kept as long as its pane lives.
+    `IOperationPrompts` from their thread. The default answer to those never loses data, as they can appear while the
+    user types.
 
 ## Deviations from the suite
 - **No Flatpak** (CheeseHub R28, SHOULD): its sandbox hides parts of the host's files and stops the app from starting
