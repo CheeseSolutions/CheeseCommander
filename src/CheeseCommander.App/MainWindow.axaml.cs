@@ -47,12 +47,14 @@ public sealed partial class MainWindow : Window
         viewModel.Files.Changed += WorkspaceView.UpdateSpace;
         DialogHost.Queue = viewModel.Dialogs;
         DialogHost.Finished += () => TakeFocus(viewModel.Page);
+        PaletteView.Closed += viewModel.ClosePalette;
         SearchView.ViewRequested += hit => viewModel.Watch(viewModel.ViewAsync(hit.Path));
         SearchView.Chosen += hit => viewModel.Watch(viewModel.ShowHitAsync(hit));
         foreach (var page in new IPageView[] { ShortcutsView, SearchView, ViewerView }) page.Closed += viewModel.ClosePage;
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.Page)) Show(viewModel.Page);
+            if (e.PropertyName == nameof(MainViewModel.PaletteOpen)) ShowPalette(viewModel);
         };
         // On the way down: Tab would otherwise move the focus to the next button.
         AddHandler(KeyDownEvent, (_, e) => OnPreviewKeyDown(viewModel, e), RoutingStrategies.Tunnel);
@@ -78,6 +80,11 @@ public sealed partial class MainWindow : Window
     private void OnPreviewKeyDown(MainViewModel viewModel, KeyEventArgs e)
     {
         if (viewModel.Dialogs.Current is not null) return;
+        if (viewModel.PaletteOpen)
+        {
+            PaletteView.OnWindowKeyDown(e);
+            return;
+        }
         if (ViewOf(viewModel.Page) is { } page)
         {
             page.OnWindowKeyDown(e);
@@ -88,6 +95,19 @@ public sealed partial class MainWindow : Window
         if (!command.Everywhere && e.Source is not (FileList or MainWindow)) return;
         command.Run();
         e.Handled = true;
+    }
+
+    private void ShowPalette(MainViewModel viewModel)
+    {
+        PaletteView.IsVisible = viewModel.PaletteOpen;
+        if (viewModel.PaletteOpen)
+        {
+            Dispatcher.UIThread.Post(PaletteView.TakeFocus, DispatcherPriority.Loaded);
+        }
+        else
+        {
+            TakeFocus(viewModel.Page);
+        }
     }
 
     private IPageView? ViewOf(Page page) => page switch

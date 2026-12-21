@@ -5,6 +5,7 @@ using CheeseCommander.App.Commands;
 using CheeseCommander.App.Controls;
 using CheeseCommander.App.Dialogs;
 using CheeseCommander.App.Operations;
+using CheeseCommander.App.Palette;
 using CheeseCommander.App.Search;
 using CheeseCommander.App.Shortcuts;
 using CheeseCommander.App.Terminal;
@@ -60,6 +61,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         Search = new SearchViewModel(files);
         Viewer = new ViewerViewModel(files);
         CommandLine = new CommandLineViewModel(Workspace);
+        Palette = new PaletteViewModel(Keymap, app.Settings.Settings.RecentCommands, () => app.Settings.Save());
         Places = new PlacesMenu(app.Settings.Settings.Bookmarks, () => app.Settings.Save());
     }
 
@@ -104,6 +106,15 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     public Keymap Keymap { get; }
 
     public ShortcutsViewModel Shortcuts { get; }
+
+    public PaletteViewModel Palette { get; }
+
+    /// <summary>The palette is over the window.</summary>
+    public bool PaletteOpen
+    {
+        get;
+        private set => Set(ref field, value);
+    }
 
     public SearchViewModel Search { get; }
 
@@ -246,6 +257,19 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     }
 
     public void OpenShortcuts() => Page = Page.Shortcuts;
+
+    public void OpenPalette()
+    {
+        Palette.Reset();
+        PaletteOpen = true;
+    }
+
+    /// <summary>Closes the palette, and runs what was chosen in it on what was there before: a page stays open.</summary>
+    public void ClosePalette(Command? chosen)
+    {
+        PaletteOpen = false;
+        chosen?.Run();
+    }
 
     public void OpenSearch()
     {

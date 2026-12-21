@@ -7,6 +7,7 @@
         xmlns:d="using:CheeseCommander.App.Dialogs"
         xmlns:o="using:CheeseCommander.App.Operations"
         xmlns:f="using:CheeseCommander.App.Search"
+        xmlns:p="using:CheeseCommander.App.Palette"
         xmlns:t="using:CheeseCommander.App.Terminal"
         xmlns:v="using:CheeseCommander.App.Viewing"
         xmlns:s="using:CheeseCommander.App.Shortcuts"
@@ -132,6 +133,7 @@
         </Panel>
       </DockPanel>
       <!-- Below the title bar, so the window can still be moved. -->
+      <p:PaletteView Name="PaletteView" DataContext="{Binding Palette}" Margin="0,36,0,0" IsVisible="False" />
       <d:DialogHost Name="DialogHost" Margin="0,36,0,0" />
     </Panel>
   </Border>

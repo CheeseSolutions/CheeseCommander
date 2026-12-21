@@ -79,7 +79,8 @@ internal static class AppCommands
             Everywhere("line.terminal", "Command line", "Open a terminal here", app.OpenTerminal, "F9"),
 
             Everywhere("app.settings", "App", "Settings", () => app.SettingsOpen = !app.SettingsOpen, "Ctrl+,"),
-            Everywhere("app.shortcuts", "App", "Keyboard shortcuts", app.OpenShortcuts, "F1"),
+            Everywhere("app.palette", "App", "All commands", app.OpenPalette, "F1", "Ctrl+Shift+P"),
+            Everywhere("app.shortcuts", "App", "Change keyboard shortcuts", app.OpenShortcuts, "Ctrl+K"),
         ];
 
         FolderBrowser Browser() => workspace.Active.Current.Browser;
