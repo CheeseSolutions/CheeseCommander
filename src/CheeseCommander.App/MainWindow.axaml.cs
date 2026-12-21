@@ -33,8 +33,8 @@ public sealed partial class MainWindow : Window
         DataContext = viewModel;
         viewModel.OpenUrl = url => Launcher.LaunchUriAsync(new Uri(url));
         viewModel.OpenFile = path => Launcher.LaunchFileInfoAsync(new FileInfo(path));
-        MenuButton.Flyout = CommandMenu.All(viewModel.Keymap);
-        WorkspaceView.RowMenu = CommandMenu.ForRows(viewModel.Keymap);
+        MenuButton.Flyout = CommandMenu.All(viewModel.Keymap, viewModel.Run);
+        WorkspaceView.RowMenu = CommandMenu.ForRows(viewModel.Keymap, viewModel.Run);
         WorkspaceView.Places = viewModel.Places;
         WorkspaceView.Workspace = viewModel.Workspace;
         viewModel.Files.Owner = this;
@@ -44,11 +44,12 @@ public sealed partial class MainWindow : Window
         viewModel.FilterRequested += WorkspaceView.EditFilter;
         viewModel.Files.Changed += WorkspaceView.UpdateSpace;
         DialogHost.Queue = viewModel.Dialogs;
-        DialogHost.Finished += WorkspaceView.FocusActive;
-        ShortcutsView.Closed += () => viewModel.ShortcutsOpen = false;
+        DialogHost.Finished += () => TakeFocus(viewModel.Page);
+        SearchView.Chosen += hit => viewModel.Watch(viewModel.ShowHitAsync(hit));
+        foreach (var page in new IPageView[] { ShortcutsView, SearchView }) page.Closed += () => viewModel.Page = Page.None;
         viewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.ShortcutsOpen)) ShowShortcuts(viewModel.ShortcutsOpen);
+            if (e.PropertyName == nameof(MainViewModel.Page)) Show(viewModel.Page);
         };
         // On the way down: Tab would otherwise move the focus to the next button.
         AddHandler(KeyDownEvent, (_, e) => OnPreviewKeyDown(viewModel, e), RoutingStrategies.Tunnel);
@@ -74,9 +75,9 @@ public sealed partial class MainWindow : Window
     private void OnPreviewKeyDown(MainViewModel viewModel, KeyEventArgs e)
     {
         if (viewModel.Dialogs.Current is not null) return;
-        if (viewModel.ShortcutsOpen)
+        if (ViewOf(viewModel.Page) is { } page)
         {
-            ShortcutsView.OnWindowKeyDown(e);
+            page.OnWindowKeyDown(e);
             return;
         }
         if (KeyNames.Read(e) is not { } shortcut || viewModel.Keymap.Find(shortcut) is not { } command) return;
@@ -86,15 +87,28 @@ public sealed partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void ShowShortcuts(bool show)
+    private IPageView? ViewOf(Page page) => page switch
     {
-        ShortcutsView.IsVisible = show;
+        Page.Shortcuts => ShortcutsView,
+        Page.Search => SearchView,
+        _ => null,
+    };
+
+    private void Show(Page page)
+    {
+        ShortcutsView.IsVisible = page == Page.Shortcuts;
+        SearchView.IsVisible = page == Page.Search;
         // Hidden panes cannot take the focus back.
-        WorkspaceView.IsVisible = !show;
-        if (show)
+        WorkspaceView.IsVisible = page == Page.None;
+        TakeFocus(page);
+    }
+
+    private void TakeFocus(Page page)
+    {
+        if (ViewOf(page) is { } view)
         {
             // It takes the focus only once it is laid out.
-            Dispatcher.UIThread.Post(ShortcutsView.FocusSearch, DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(view.TakeFocus, DispatcherPriority.Loaded);
         }
         else
         {

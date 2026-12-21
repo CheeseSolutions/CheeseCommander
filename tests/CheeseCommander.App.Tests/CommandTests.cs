@@ -171,8 +171,8 @@ public sealed class CommandTests : IDisposable
         _app.Press(PhysicalKey.F1);
         var page = _app.ViewModel.Shortcuts;
         page.Search = "f7";
-        var row = Assert.Single(page.Rows);
-        Assert.Equal("New folder", row.Name);
+        Assert.Equal(["New folder", "Search for files"], page.Rows.Select(r => r.Name));
+        var row = page.Rows[0];
 
         row.Record();
         _app.Press(PhysicalKey.K);
@@ -185,7 +185,7 @@ public sealed class CommandTests : IDisposable
         Assert.Null(_app.ViewModel.KeyBar.Single(i => i.Name == "Copy").Key);
 
         _app.Press(PhysicalKey.Escape);
-        Assert.False(_app.ViewModel.ShortcutsOpen);
+        Assert.Equal(Page.None, _app.ViewModel.Page);
         _app.Press(PhysicalKey.F5);
         Assert.Equal("New folder", _app.Dialog.Title);
         _app.Press(PhysicalKey.Escape);
@@ -282,6 +282,31 @@ public sealed class CommandTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(folder.Path).Length);
         await _app.ViewModel.Files.PutAsync([_app.In("dir/a.txt")], folder, move: false);
         Assert.Equal(3, Directory.GetFiles(folder.Path).Length);
+    }
+
+    [AvaloniaFact]
+    public async Task The_search_finds_files_and_leads_to_one()
+    {
+        File.WriteAllText(_app.In("dir/b.txt"), "with cheese");
+        await _app.OpenAsync("");
+        _app.Press(PhysicalKey.F, RawInputModifiers.Control);
+        var search = _app.ViewModel.Search;
+        search.Names = "*.txt";
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => !search.IsRunning && search.Hits.Count == 2);
+        Assert.Equal(["a.txt", "b.txt"], search.Hits.Select(h => h.Name));
+        Assert.Equal("dir", search.Hits[0].Folder);
+
+        search.Text = "CHEESE";
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => !search.IsRunning && search.Hits.Count == 1);
+        Assert.Contains("1 found", search.Status, StringComparison.Ordinal);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        _app.Press(PhysicalKey.ArrowDown);
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => View.Current?.Name == "b.txt");
+        Assert.Equal(Page.None, _app.ViewModel.Page);
+        Assert.IsType<FileList>(_app.Window.FocusManager!.GetFocusedElement());
     }
 
     [AvaloniaFact]

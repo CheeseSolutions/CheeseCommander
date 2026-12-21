@@ -1,10 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using CheeseCommander.App.Commands;
+using CheeseCommander.App.Controls;
 
 namespace CheeseCommander.App.Shortcuts;
 
-internal sealed partial class ShortcutsView : UserControl
+internal sealed partial class ShortcutsView : UserControl, IPageView
 {
     public ShortcutsView()
     {
@@ -12,19 +13,16 @@ internal sealed partial class ShortcutsView : UserControl
         CloseButton.Click += (_, _) => Closed?.Invoke();
     }
 
-    internal event Action? Closed;
+    public event Action? Closed;
 
-    internal void FocusSearch()
+    public void TakeFocus()
     {
         SearchBox.Focus();
         SearchBox.SelectAll();
     }
 
-    /// <summary>
-    /// The window passes on every key while the page is open, before anything else sees it: a recorded one must not also
-    /// press the button that has the focus.
-    /// </summary>
-    internal void OnWindowKeyDown(KeyEventArgs e)
+    /// <summary>A recorded key must not also press the button that has the focus.</summary>
+    public void OnWindowKeyDown(KeyEventArgs e)
     {
         if (DataContext is not ShortcutsViewModel page) return;
         if (page.Recording is null)

@@ -5,11 +5,13 @@ using CheeseCommander.App.Commands;
 using CheeseCommander.App.Controls;
 using CheeseCommander.App.Dialogs;
 using CheeseCommander.App.Operations;
+using CheeseCommander.App.Search;
 using CheeseCommander.App.Shortcuts;
 using CheeseCommander.Core.Commands;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
 using CheeseCommander.Core.Operations;
+using CheeseCommander.Core.Search;
 using CheeseCommander.Core.Workspaces;
 using CheeseSolutions.Avalonia;
 using CheeseSolutions.Avalonia.Updates;
@@ -24,7 +26,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     private readonly CheeseTheme _theme;
     private bool _settingsOpen;
     private string? _status;
-    private bool _shortcutsOpen;
+    private Page _page;
     private bool _disposed;
 
     public MainViewModel(AppMain app, CheeseTheme theme)
@@ -51,6 +53,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
             Raise(nameof(KeyBar));
         };
         Shortcuts = new ShortcutsViewModel(Keymap);
+        Search = new SearchViewModel(files);
         Places = new PlacesMenu(app.Settings.Settings.Bookmarks, () => app.Settings.Save());
     }
 
@@ -93,12 +96,14 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
 
     public ShortcutsViewModel Shortcuts { get; }
 
+    public SearchViewModel Search { get; }
+
     /// <summary>Drives and bookmarks.</summary>
-    public PlacesMenu Places { get; init; }
+    public PlacesMenu Places { get; }
 
     /// <summary>The buttons at the bottom of the window.</summary>
     public IReadOnlyList<KeyBarItem> KeyBar =>
-        [.. AppCommands.Bar.Select(id => Keymap.Commands.Single(c => c.Id == id)).Select(c => new KeyBarItem(c, Keymap.KeysOf(c) is [var key, ..] ? key.ToString() : null))];
+        [.. AppCommands.Bar.Select(id => Keymap.Commands.Single(c => c.Id == id)).Select(c => new KeyBarItem(c.Name, () => Run(c), Keymap.KeysOf(c) is [var key, ..] ? key.ToString() : null))];
 
     public string VersionText { get; } = $"{CheeseApp.Name} {CheeseApp.Version}";
 
@@ -138,14 +143,14 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         set => Set(ref _settingsOpen, value);
     }
 
-    /// <summary>The page with the keyboard shortcuts, in place of the panes.</summary>
-    public bool ShortcutsOpen
+    /// <summary>What is shown in place of the panes.</summary>
+    public Page Page
     {
-        get => _shortcutsOpen;
+        get => _page;
         set
         {
-            if (!value) Shortcuts.Stop();
-            Set(ref _shortcutsOpen, value);
+            if (value != Page.Shortcuts) Shortcuts.Stop();
+            Set(ref _page, value);
         }
     }
 
@@ -188,7 +193,27 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
 
     public void RequestFilter() => FilterRequested?.Invoke();
 
-    public void OpenShortcuts() => ShortcutsOpen = true;
+    /// <summary>Runs a command from a menu or the key bar. It works on the panes, so they come back first.</summary>
+    public void Run(Command command)
+    {
+        Page = Page.None;
+        command.Run();
+    }
+
+    public void OpenShortcuts() => Page = Page.Shortcuts;
+
+    public void OpenSearch()
+    {
+        Search.Open(Workspace.Active.Current.Folder, Workspace.ShowHidden);
+        Page = Page.Search;
+    }
+
+    /// <summary>Leaves the search for a hit in its folder.</summary>
+    public async Task ShowHitAsync(SearchHit hit)
+    {
+        Page = Page.None;
+        if (hit.Path.Parent is { } folder) await Workspace.Active.Current.Browser.OpenAsync(folder, hit.Path.Name);
+    }
 
     public void ToggleHidden()
     {
@@ -237,6 +262,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     {
         if (_disposed) return;
         _disposed = true;
+        Search.Dispose();
         Running.Dispose();
         Operations.Dispose();
         _app.Settings.Settings.Layout = Workspace.Save();

@@ -19,6 +19,7 @@ CheeseCommander.App ──► CheeseCommander.Core
     the target of copies (the pane used before it). `LayoutState` is its saved form, in the settings.
   - `Commands`: a `Command` is anything the user can do; the `Keymap` says which `Shortcut`s run it, from the defaults
     and the user's changes (only those are saved). A shortcut belongs to one command at most.
+  - `Search`: a `FileSearch` walks the folders below one, by name and by the text in the files. It does not follow links.
   - `Places`: `Drives` lists the disks a person would look for, and does not wait for a network drive that is gone.
   - `Native`: the P/Invokes: rename without the silent copy, cloning, `CopyFileEx`, and the three systems' trash
     (`ITrash`, which never deletes for good).
@@ -31,6 +32,8 @@ CheeseCommander.App ──► CheeseCommander.Core
   - `Commands/AppCommands` lists all commands. The window's key handler, the menus, the key bar and the shortcuts page
     all read them from the `Keymap`; a new command is one line there. Keys that belong to the file list itself (arrows,
     Enter, Space, Insert, letters) are handled in `FileList` and cannot be rebound.
+  - A `Page` (shortcuts, search) takes the place of the panes for a while; its view is an `IPageView`, which gets every
+    key of the window. Commands from a menu bring the panes back first.
   - `Operations/FileActions` is what the file commands do: ask, enqueue in `FileOperations`, refresh the panes.
   - `Operations/FileTransfer` is files on the clipboard or dragged, with each system's own mark for "cut". Whoever
     takes the files copies or moves them; the side they come from does nothing.

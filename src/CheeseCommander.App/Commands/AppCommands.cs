@@ -49,6 +49,7 @@ internal static class AppCommands
             Everywhere("go.places", "Go", "Drives and bookmarks", () => app.RequestPlaces(workspace.Active), "Ctrl+D"),
             Everywhere("go.path", "Go", "Type a path", app.RequestPath, "Ctrl+L"),
 
+            Everywhere("go.search", "Go", "Search for files", app.OpenSearch, "Alt+F7", "Ctrl+F"),
             Everywhere("view.filter", "View", "Quick filter", app.RequestFilter, "Ctrl+S"),
             Everywhere("view.hidden", "View", "Show or hide hidden files", app.ToggleHidden, "Ctrl+H"),
             Make("view.refresh", "View", "Refresh", () => Do(Browser().RefreshAsync()), "Ctrl+R", "F2"),
@@ -68,7 +69,7 @@ internal static class AppCommands
             Everywhere("pane.close", "Panes and tabs", "Close pane", () => workspace.Close(workspace.Active), "Ctrl+Shift+W"),
 
             Everywhere("app.settings", "App", "Settings", () => app.SettingsOpen = !app.SettingsOpen, "Ctrl+,"),
-            Everywhere("app.shortcuts", "App", "Keyboard shortcuts", () => app.ShortcutsOpen = true, "F1"),
+            Everywhere("app.shortcuts", "App", "Keyboard shortcuts", app.OpenShortcuts, "F1"),
         ];
 
         FolderBrowser Browser() => workspace.Active.Current.Browser;
