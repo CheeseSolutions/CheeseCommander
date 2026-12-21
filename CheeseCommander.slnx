@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CheeseCommander.App/CheeseCommander.App.csproj" />
+    <Project Path="src/CheeseCommander.Cli/CheeseCommander.Cli.csproj" />
+    <Project Path="src/CheeseCommander.Core/CheeseCommander.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CheeseCommander.App.Tests/CheeseCommander.App.Tests.csproj" />
+    <Project Path="tests/CheeseCommander.Core.Tests/CheeseCommander.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,26 @@
+# Maintainer: Peter Lenkefi <lenkefi.peti at gmail dot com>
+# AUR package from the release's distro tarball (built with -p:CheeseUpdater=false: pacman updates it).
+# dotnet cheese manifests fills in the version and checksums.
+pkgname=cheesecommander-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='@SUMMARY@'
+arch=('x86_64' 'aarch64')
+url='https://github.com/CheeseSolutions/CheeseCommander'
+license=('GPL-3.0-or-later')
+depends=('glibc' 'fontconfig' 'libx11' 'libice' 'libsm')
+provides=('cheesecommander')
+conflicts=('cheesecommander')
+options=('!strip' '!debug')
+source_x86_64=("https://github.com/CheeseSolutions/CheeseCommander/releases/download/v${pkgver}/cheesecommander-${pkgver}-linux-x64.tar.gz")
+source_aarch64=("https://github.com/CheeseSolutions/CheeseCommander/releases/download/v${pkgver}/cheesecommander-${pkgver}-linux-arm64.tar.gz")
+sha256sums_x86_64=('@SHA256_LINUX_X64@')
+sha256sums_aarch64=('@SHA256_LINUX_ARM64@')
+
+package() {
+  cd "cheesecommander-${pkgver}"
+  install -d "$pkgdir/usr/lib/cheesecommander" "$pkgdir/usr/bin"
+  cp -a lib/. "$pkgdir/usr/lib/cheesecommander/"
+  ln -s /usr/lib/cheesecommander/CheeseCommander "$pkgdir/usr/bin/cheesecommander"
+  cp -a share/. "$pkgdir/usr/share/"
+}
