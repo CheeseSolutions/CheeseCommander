@@ -2,6 +2,8 @@
   <!-- The headless domain and the app's API (R7): no UI references, AOT-compatible. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- For the source-generated P/Invokes in Native/. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="CheeseCommander.Core.Tests" />

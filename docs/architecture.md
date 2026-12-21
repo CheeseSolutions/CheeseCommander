@@ -8,6 +8,11 @@ CheeseCommander.App ──► CheeseCommander.Core
   - `Files`: `IFileSystem` lists and watches folders (`LocalFileSystem` is the disk). An `EntryPath` is a local path or
     a path inside a container file, so archives can be browsed like folders later. `EntryOrder` sorts a listing;
     names compare by `NaturalComparer`, which is culture-free (the app runs without ICU).
+  - `Operations`: `FileOperations` runs copies, moves and deletes one after another on its own thread. An
+    `OperationRunner` first reads the source tree, then works through it, and asks about conflicts and errors through
+    `IOperationPrompts`. Files are written under a temporary name (`.*.cheesecommander-part`) and renamed when complete.
+  - `Native`: the P/Invokes: rename without the silent copy, cloning, `CopyFileEx`, and the three systems' trash
+    (`ITrash`, which never deletes for good).
 - **CheeseCommander.App**: `Program` runs the updater's startup hooks, then `AppMain` composes the app from the CheeseHub
   runtime packages: `AppPaths` (folders), `AppLog` (rolling log), `JsonSettingsStore<Settings>` (settings),
   `UpdateFlow` (updates); then Avalonia starts `App` (CheeseTheme: the suite palette and accent) and `MainWindow`

@@ -64,6 +64,14 @@ public sealed class LocalFileSystemTests : IDisposable
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => _files.ListAsync(Folder.Child("nope"), Cancellation));
 
     [Fact]
+    public async Task Makes_a_folder_once()
+    {
+        await _files.CreateFolderAsync(Folder.Child("new"));
+        Assert.True(Directory.Exists(In("new")));
+        await Assert.ThrowsAsync<IOException>(() => _files.CreateFolderAsync(Folder.Child("new")));
+    }
+
+    [Fact]
     public async Task A_path_in_a_container_is_refused() =>
         await Assert.ThrowsAsync<ArgumentException>(() => _files.ListAsync(EntryPath.RootOf(Folder.Child("a.zip")), Cancellation));
 
