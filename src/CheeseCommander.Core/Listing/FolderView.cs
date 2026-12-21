@@ -171,10 +171,8 @@ public sealed class FolderView
     private void Rebuild(IReadOnlyList<FileEntry> entries, string? cursorOn)
     {
         _entries = entries;
-        var shown = entries
-            .Where(e => (ShowHidden || !e.IsHidden) && (Filter.Length == 0 || e.Name.Contains(Filter, StringComparison.OrdinalIgnoreCase)))
-            .ToArray();
-        Array.Sort(shown, Order);
+        var shown = Order.Sort(entries.Where(
+            e => (ShowHidden || !e.IsHidden) && (Filter.Length == 0 || e.Name.Contains(Filter, StringComparison.OrdinalIgnoreCase))));
         _rows = _hasUp ? [Up, .. shown] : shown;
 
         // A mark nobody can see must not be deleted by a command.

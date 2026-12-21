@@ -1,3 +1,4 @@
+using System.Globalization;
 using CheeseCommander.Core.Files;
 
 namespace CheeseCommander.Core.Tests.Files;
@@ -20,7 +21,7 @@ public sealed class EntryOrderTests
     [InlineData(SortColumn.Size, true, "art zoo a.zip B2.txt b10.txt")]
     [InlineData(SortColumn.Modified, false, "art zoo B2.txt a.zip b10.txt")]
     public void Folders_first_then_the_column_then_the_name(SortColumn column, bool descending, string expected) =>
-        Assert.Equal(expected, string.Join(' ', Entries.Order(new EntryOrder(column, descending)).Select(e => e.Name)));
+        Assert.Equal(expected, string.Join(' ', new EntryOrder(column, descending).Sort(Entries).Select(e => e.Name)));
 
     [Theory]
     [InlineData("file2", "file10")]
@@ -31,9 +32,25 @@ public sealed class EntryOrderTests
     [InlineData("a01", "a1")]
     public void Names_compare_naturally(string first, string second)
     {
-        Assert.True(NaturalComparer.Instance.Compare(first, second) < 0);
-        Assert.True(NaturalComparer.Instance.Compare(second, first) > 0);
-        Assert.Equal(0, NaturalComparer.Instance.Compare(first, first));
+        Assert.Equal([first, second], Sort(first, second));
+        Assert.Equal([first, second], Sort(second, first));
+    }
+
+    [Theory]
+    [InlineData("en-US", "alma árvíz csak cukor élet zene")]
+    [InlineData("hu-HU", "alma árvíz cukor csak élet zene")]
+    public void Names_follow_the_users_language(string language, string expected)
+    {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
+        try
+        {
+            Assert.Equal(expected.Split(' '), Sort("zene", "élet", "csak", "árvíz", "cukor", "alma"));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 
     [Theory]
@@ -43,4 +60,7 @@ public sealed class EntryOrderTests
     [InlineData("conf.d", true, "")]
     public void The_extension(string name, bool isFolder, string expected) =>
         Assert.Equal(expected, new FileEntry { Name = name, IsFolder = isFolder }.Extension);
+
+    private static IEnumerable<string> Sort(params string[] names) =>
+        new EntryOrder().Sort(names.Select(n => new FileEntry { Name = n })).Select(e => e.Name);
 }

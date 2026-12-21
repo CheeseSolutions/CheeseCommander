@@ -7,7 +7,8 @@ CheeseCommander.App ──► CheeseCommander.Core
 - **CheeseCommander.Core**: the domain. No UI references; AOT-compatible; this is the app's API.
   - `Files`: `IFileSystem` lists and watches folders (`LocalFileSystem` is the disk). An `EntryPath` is a local path or
     a path inside a container file, so archives can be browsed like folders later. `EntryOrder` sorts a listing;
-    names compare by `NaturalComparer`, which is culture-free (the app runs without ICU).
+    names go by
+    the user's language, with numbers by value.
   - `Operations`: `FileOperations` runs copies, moves and deletes one after another on its own thread; renames in place and
     the trash do not wait for them. An
     `OperationRunner` first reads the source tree, then works through it, and asks about conflicts and errors through
@@ -37,3 +38,6 @@ CheeseCommander.App ──► CheeseCommander.Core
 ## Deviations from the suite
 - **No Flatpak** (CheeseHub R28, SHOULD): its sandbox hides parts of the host's files and stops the app from starting
   other programs directly, which is most of a file manager's work. Linux gets the AppImage, deb, rpm and AUR packages.
+- **Language data** (the SDK sets `InvariantGlobalization`): file names are sorted the way the user's language does, so
+  the app needs ICU. Windows and macOS have it; on Linux the packages depend on `libicu`, and the AppImage needs it
+  installed. Text the app writes itself (sizes, dates) stays culture-free.

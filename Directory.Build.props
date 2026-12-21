@@ -3,5 +3,7 @@
   <Import Project="Sdk.props" Sdk="CheeseSolutions.Sdk" />
   <PropertyGroup>
     <CheeseAppName>CheeseCommander</CheeseAppName>
+    <!-- Exception: file names are sorted by the user's language (docs/architecture.md). -->
+    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 </Project>
