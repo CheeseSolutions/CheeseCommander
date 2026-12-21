@@ -213,6 +213,38 @@ public sealed class CommandTests : IDisposable
         Assert.Equal("Copy 'dir' to", _app.Dialog.Title);
     }
 
+    [AvaloniaFact]
+    public async Task The_places_menu_leads_to_drives_and_keeps_bookmarks()
+    {
+        await _app.OpenAsync("dir");
+        var pane = _app.ViewModel.Workspace.Active;
+        var drive = new CheeseCommander.Core.Places.Drive("disk_1", CheeseCommander.Core.Files.EntryPath.Local(_app.In("")), null);
+        var bookmarks = new List<string> { "not a path" };
+        var saved = 0;
+        var places = new PlacesMenu(bookmarks, () => saved++) { ListDrives = () => Task.FromResult<IReadOnlyList<CheeseCommander.Core.Places.Drive>>([drive]) };
+
+        var items = (await places.CreateAsync(pane)).Items.OfType<MenuItem>().ToList();
+        Assert.Equal(["1  disk__1", "2  Home", "Bookmark 'dir'"], items.Select(i => i.Header));
+        items[2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal((_app.In("dir"), 1), (bookmarks[^1], saved));
+
+        items = [.. (await places.CreateAsync(pane)).Items.OfType<MenuItem>()];
+        Assert.StartsWith("3  dir", (string)items[2].Header!, StringComparison.Ordinal);
+        items[3].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal(["not a path"], bookmarks);
+
+        items[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await TestWindow.UntilAsync(() => pane.Current.Folder.Path == _app.Folder);
+    }
+
+    [AvaloniaFact]
+    public async Task Alt_F2_opens_the_menu_of_the_last_pane()
+    {
+        _app.Press(PhysicalKey.F2, RawInputModifiers.Alt);
+        Assert.Same(_app.ViewModel.Workspace.Panes.Last(), _app.ViewModel.Workspace.Active);
+        await TestWindow.UntilAsync(() => _app.Window.GetVisualDescendants().OfType<MenuItem>().Any() || Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(_app.Window) is { Children.Count: > 0 });
+    }
+
     [AvaloniaTheory]
     [InlineData(PhysicalKey.C, true)]
     [InlineData(PhysicalKey.X, false)]

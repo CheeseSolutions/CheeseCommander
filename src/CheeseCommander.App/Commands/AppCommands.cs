@@ -44,6 +44,9 @@ internal static class AppCommands
             Make("go.up", "Go", "Folder above", () => Do(Browser().UpAsync()), "Backspace", "Ctrl+PageUp"),
             Everywhere("go.back", "Go", "Back", () => Do(Browser().BackAsync()), "Alt+Left"),
             Everywhere("go.forward", "Go", "Forward", () => Do(Browser().ForwardAsync()), "Alt+Right"),
+            Everywhere("go.placesFirst", "Go", "Drives and bookmarks, first pane", () => app.RequestPlaces(workspace.Panes.First()), "Alt+F1"),
+            Everywhere("go.placesLast", "Go", "Drives and bookmarks, last pane", () => app.RequestPlaces(workspace.Panes.Last()), "Alt+F2"),
+            Everywhere("go.places", "Go", "Drives and bookmarks", () => app.RequestPlaces(workspace.Active), "Ctrl+D"),
             Everywhere("go.path", "Go", "Type a path", app.RequestPath, "Ctrl+L"),
 
             Everywhere("view.filter", "View", "Quick filter", app.RequestFilter, "Ctrl+S"),

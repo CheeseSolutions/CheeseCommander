@@ -84,6 +84,9 @@
       </Border>
       <Border Name="PathRow" DockPanel.Dock="Top" BorderThickness="0,0,0,1">
         <DockPanel>
+          <Button Name="PlacesButton" DockPanel.Dock="Left" Classes="flat small" Focusable="False" ToolTip.Tip="Drives and bookmarks" Margin="4,0,0,0">
+            <cs:Icon Data="{x:Static cs:Icons.ChevronDown}" Width="14" Height="14" />
+          </Button>
           <TextBlock Name="TargetText" DockPanel.Dock="Right" Classes="muted" Text="Target" Margin="8,0" VerticalAlignment="Center"
                      ToolTip.Tip="Copies and moves from the active pane go here" />
           <TextBox Name="PathBox" />

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Threading;
 using CheeseCommander.App.Commands;
+using CheeseCommander.App.Controls;
 using CheeseCommander.App.Dialogs;
 using CheeseCommander.App.Operations;
 using CheeseCommander.App.Shortcuts;
@@ -50,10 +51,14 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
             Raise(nameof(KeyBar));
         };
         Shortcuts = new ShortcutsViewModel(Keymap);
+        Places = new PlacesMenu(app.Settings.Settings.Bookmarks, () => app.Settings.Save());
     }
 
     /// <summary>The path box of the active pane should take the focus.</summary>
     public event Action? PathRequested;
+
+    /// <summary>The places menu of a pane should open.</summary>
+    public event Action<Pane>? PlacesRequested;
 
     /// <summary>The quick filter of the active pane should take the focus.</summary>
     public event Action? FilterRequested;
@@ -87,6 +92,9 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     public Keymap Keymap { get; }
 
     public ShortcutsViewModel Shortcuts { get; }
+
+    /// <summary>Drives and bookmarks.</summary>
+    public PlacesMenu Places { get; init; }
 
     /// <summary>The buttons at the bottom of the window.</summary>
     public IReadOnlyList<KeyBarItem> KeyBar =>
@@ -171,6 +179,12 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     }
 
     public void RequestPath() => PathRequested?.Invoke();
+
+    public void RequestPlaces(Pane pane)
+    {
+        Workspace.Activate(pane);
+        PlacesRequested?.Invoke(pane);
+    }
 
     public void RequestFilter() => FilterRequested?.Invoke();
 
