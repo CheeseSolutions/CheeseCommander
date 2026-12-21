@@ -197,6 +197,26 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         }
     }
 
+    /// <summary>
+    /// Opens folders given on the command line, each in a new tab of the active pane. A file leads to its folder; what
+    /// does not exist is left out, with a notice.
+    /// </summary>
+    public async Task OpenPathsAsync(IEnumerable<string> paths)
+    {
+        foreach (var text in paths)
+        {
+            var isFolder = Directory.Exists(text);
+            if (!isFolder && !File.Exists(text))
+            {
+                Notify($"'{text}' does not exist.");
+                continue;
+            }
+            var path = EntryPath.Local(text);
+            var tab = Workspace.AddTab(Workspace.Active);
+            await (isFolder ? tab.Browser.OpenAsync(path) : tab.Browser.OpenAsync(path.Parent!, path.Name));
+        }
+    }
+
     public void RequestPath() => PathRequested?.Invoke();
 
     public void RequestPlaces(Pane pane)

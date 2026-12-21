@@ -24,4 +24,4 @@ jobs:
       # suites grow.
       test-suites: |
         CheeseCommander.Core.Tests 166
-        CheeseCommander.App.Tests 41
+        CheeseCommander.App.Tests 42

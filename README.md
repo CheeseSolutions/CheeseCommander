@@ -3,7 +3,7 @@
 
   # CheeseCommander
 
-  **TODO: one line on what CheeseCommander is and for whom.**
+  **A free, keyboard-first file manager with split panes and tabs, for Linux, Windows and macOS.**
 
   <!-- cheese:badges -->
   [![CI](https://img.shields.io/github/actions/workflow/status/CheeseSolutions/CheeseCommander/ci.yml?branch=main&label=CI)](https://github.com/CheeseSolutions/CheeseCommander/actions/workflows/ci.yml)
@@ -13,13 +13,29 @@
   <!-- /cheese:badges -->
 </div>
 
-TODO: two or three sentences on the problem CheeseCommander solves and why it is nice.
+CheeseCommander is for people who miss Total Commander on their other computers. It keeps the two panes, the function
+keys and the speed, adds tabs and as many panes as you like, and is the same app on all three systems.
 
 ## Features
-- TODO
+- **Panes and tabs:** split any pane to the right or down, drag tabs between panes or out to a new one. The layout comes
+  back on the next start.
+- **The keys you know:** F3 view, F4 edit, F5 copy, F6 move, F7 new folder, F8 trash, Insert and Space to mark, Num + to
+  mark by name. Every shortcut can be changed (F1), and typing jumps to a name.
+- **Copying you can trust:** operations run in the background with progress, pause and cancel. Conflicts ask first, and
+  a copy that is cut off leaves no half file behind.
+- **Search** by name and by the text in files (Ctrl+F), and a quick filter for the current folder (Ctrl+S).
+- **Viewer** for text, hex and images. A file of many gigabytes opens as fast as a small one.
+- **Command line** in the current folder (Ctrl+E), or a terminal there (F9).
+- **Clipboard and dragging** to and from other apps, folder sizes, drives and bookmarks.
+- Light, dark and high-contrast themes, and in-app updates.
+
+Archives as folders come next.
 
 ## Screenshots
-Not yet.
+| Dark | Light |
+|---|---|
+| ![Two panes side by side, with tabs and marked files](docs/screenshots/main-dark.png) | ![The same window in the light theme](docs/screenshots/main-light.png) |
+| ![Search results for a text in Markdown files](docs/screenshots/search-dark.png) | ![Three panes](docs/screenshots/panes-light.png) |
 
 ## Install
 <!-- cheese:install -->

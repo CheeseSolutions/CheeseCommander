@@ -398,6 +398,15 @@ public sealed class CommandTests : IDisposable
         Assert.Equal(OperatingSystem.IsWindows() ? windows : unix, CommandLineViewModel.Quote(name));
 
     [AvaloniaFact]
+    public async Task Paths_from_the_command_line_open_in_tabs()
+    {
+        await _app.ViewModel.OpenPathsAsync([_app.In("nope"), _app.In("dir"), _app.In("dir/a.txt")]);
+        Assert.Contains("does not exist", _app.ViewModel.Status, StringComparison.Ordinal);
+        Assert.Equal([_app.Folder, _app.In("dir"), _app.In("dir")], _app.ViewModel.Workspace.Active.Tabs.Select(t => t.Folder.Path));
+        Assert.Equal("a.txt", View.Current!.Name);
+    }
+
+    [AvaloniaFact]
     public async Task Closing_asks_while_files_are_worked_on()
     {
         Directory.CreateDirectory(_app.In("to"));

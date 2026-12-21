@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-GenericName=TODO: what kind of app (Git client, Music player)
+GenericName=File manager
 Exec=cheesecommander %F
 Icon=io.github.CheeseSolutions.CheeseCommander
 Terminal=false
+MimeType=inode/directory;
 StartupWMClass=io.github.CheeseSolutions.CheeseCommander

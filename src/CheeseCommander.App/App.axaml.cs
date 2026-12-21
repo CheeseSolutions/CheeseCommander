@@ -27,7 +27,9 @@ public sealed partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && Services is { } services)
         {
-            desktop.MainWindow = new MainWindow(services, new MainViewModel(services, Themes));
+            var viewModel = new MainViewModel(services, Themes);
+            desktop.MainWindow = new MainWindow(services, viewModel);
+            viewModel.Watch(viewModel.OpenPathsAsync(desktop.Args ?? []));
         }
         base.OnFrameworkInitializationCompleted();
     }
