@@ -10,6 +10,8 @@ public static class ShellCommand
     /// <summary>How long the last output may take to arrive after the shell has ended.</summary>
     private static readonly TimeSpan OutputGrace = TimeSpan.FromSeconds(1);
 
+    private const string LineVariable = "CHEESECOMMANDER_LINE";
+
     /// <param name="output">Called for each line, from any thread, but not twice at once.</param>
     /// <returns>The exit code.</returns>
     /// <exception cref="IOException">The shell could not be started.</exception>
@@ -88,8 +90,15 @@ public static class ShellCommand
     {
         if (OperatingSystem.IsWindows())
         {
-            // cmd has its own rules for quotes: with /s it takes off the outer two and leaves the rest alone.
-            return new ProcessStartInfo("cmd.exe") { Arguments = $"/d /s /c \"chcp 65001>nul & {line}\"" };
+            // cmd reads its code page when it starts, so the line needs a second one to come out as UTF-8. The line goes
+            // there in a variable, which !...! fills in after the first cmd has looked for quotes and &. With /s only the
+            // outer two quotes are taken off.
+            var start = new ProcessStartInfo("cmd.exe")
+            {
+                Arguments = $"/d /v:on /s /c \"chcp 65001>nul & cmd.exe /d /v:off /s /c \"!{LineVariable}!\"\"",
+            };
+            start.Environment[LineVariable] = line;
+            return start;
         }
         var shell = Environment.GetEnvironmentVariable("SHELL") is { Length: > 0 } own ? own : "/bin/sh";
         // An app started from the Dock does not have the user's PATH; a login shell reads it.
