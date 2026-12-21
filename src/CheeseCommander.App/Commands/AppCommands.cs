@@ -1,0 +1,76 @@
+using CheeseCommander.Core.Commands;
+using CheeseCommander.Core.Files;
+using CheeseCommander.Core.Listing;
+
+namespace CheeseCommander.App.Commands;
+
+/// <summary>Everything the app can do, with Total Commander's keys where it has some.</summary>
+internal static class AppCommands
+{
+    public const string Copy = "file.copy";
+    public const string Move = "file.move";
+    public const string Rename = "file.rename";
+    public const string NewFolder = "file.newFolder";
+    public const string Trash = "file.trash";
+    public const string Delete = "file.delete";
+
+    /// <summary>The buttons at the bottom of the window.</summary>
+    public static IReadOnlyList<string> Bar { get; } = [Copy, Move, NewFolder, Trash];
+
+    public static IReadOnlyList<Command> Create(MainViewModel app)
+    {
+        var workspace = app.Workspace;
+        var files = app.Files;
+        return
+        [
+            Make(Copy, "Files", "Copy", () => Do(files.CopyAsync()), "F5"),
+            Make(Move, "Files", "Move", () => Do(files.MoveAsync()), "F6"),
+            Make(Rename, "Files", "Rename", () => Do(files.RenameAsync()), "Shift+F6"),
+            Make(NewFolder, "Files", "New folder", () => Do(files.NewFolderAsync()), "F7"),
+            Make(Trash, "Files", "Move to trash", () => Do(files.TrashAsync()), "F8", "Delete"),
+            Make(Delete, "Files", "Delete permanently", () => Do(files.DeleteAsync()), "Shift+Delete", "Shift+F8"),
+
+            Make("mark.add", "Mark", "Mark by name", () => Do(files.MarkAsync(mark: true)), "Num +"),
+            Make("mark.remove", "Mark", "Unmark by name", () => Do(files.MarkAsync(mark: false)), "Num -"),
+            Make("mark.invert", "Mark", "Invert the marks", () => View().InvertFiles(), "Num *"),
+            Make("mark.all", "Mark", "Mark all", () => View().MarkAll(), "Ctrl+A", "Ctrl+Num +"),
+            Make("mark.none", "Mark", "Unmark all", () => View().ClearMarks(), "Ctrl+Num -"),
+
+            Make("go.up", "Go", "Folder above", () => Do(Browser().UpAsync()), "Backspace", "Ctrl+PageUp"),
+            Everywhere("go.back", "Go", "Back", () => Do(Browser().BackAsync()), "Alt+Left"),
+            Everywhere("go.forward", "Go", "Forward", () => Do(Browser().ForwardAsync()), "Alt+Right"),
+            Everywhere("go.path", "Go", "Type a path", app.RequestPath, "Ctrl+L"),
+
+            Everywhere("view.filter", "View", "Quick filter", app.RequestFilter, "Ctrl+S"),
+            Everywhere("view.hidden", "View", "Show or hide hidden files", app.ToggleHidden, "Ctrl+H"),
+            Make("view.refresh", "View", "Refresh", () => Do(Browser().RefreshAsync()), "Ctrl+R", "F2"),
+            Make("view.sortName", "View", "Sort by name", () => View().SortBy(SortColumn.Name), "Ctrl+F3"),
+            Make("view.sortExtension", "View", "Sort by extension", () => View().SortBy(SortColumn.Extension), "Ctrl+F4"),
+            Make("view.sortModified", "View", "Sort by date", () => View().SortBy(SortColumn.Modified), "Ctrl+F5"),
+            Make("view.sortSize", "View", "Sort by size", () => View().SortBy(SortColumn.Size), "Ctrl+F6"),
+
+            Everywhere("tab.new", "Panes and tabs", "New tab", () => workspace.AddTab(workspace.Active), "Ctrl+T"),
+            Everywhere("tab.close", "Panes and tabs", "Close tab", () => workspace.CloseTab(workspace.Active, workspace.Active.Current), "Ctrl+W"),
+            Everywhere("tab.next", "Panes and tabs", "Next tab", () => workspace.Active.Cycle(1), "Ctrl+Tab"),
+            Everywhere("tab.previous", "Panes and tabs", "Previous tab", () => workspace.Active.Cycle(-1), "Ctrl+Shift+Tab"),
+            Make("pane.next", "Panes and tabs", "Next pane", () => workspace.Cycle(1), "Tab"),
+            Make("pane.previous", "Panes and tabs", "Previous pane", () => workspace.Cycle(-1), "Shift+Tab"),
+            Everywhere("pane.splitRight", "Panes and tabs", "Split right", () => workspace.Split(workspace.Active, down: false), "Ctrl+Shift+Right"),
+            Everywhere("pane.splitDown", "Panes and tabs", "Split down", () => workspace.Split(workspace.Active, down: true), "Ctrl+Shift+Down"),
+            Everywhere("pane.close", "Panes and tabs", "Close pane", () => workspace.Close(workspace.Active), "Ctrl+Shift+W"),
+
+            Everywhere("app.settings", "App", "Settings", () => app.SettingsOpen = !app.SettingsOpen, "Ctrl+,"),
+            Everywhere("app.shortcuts", "App", "Keyboard shortcuts", () => app.ShortcutsOpen = true, "F1"),
+        ];
+
+        FolderBrowser Browser() => workspace.Active.Current.Browser;
+        FolderView View() => Browser().View;
+        void Do(Task task) => app.Watch(task);
+    }
+
+    private static Command Make(string id, string group, string name, Action run, params string[] keys) =>
+        new(id, group, name, [.. keys.Select(Shortcut.Parse)], run);
+
+    private static Command Everywhere(string id, string group, string name, Action run, params string[] keys) =>
+        Make(id, group, name, run, keys) with { Everywhere = true };
+}

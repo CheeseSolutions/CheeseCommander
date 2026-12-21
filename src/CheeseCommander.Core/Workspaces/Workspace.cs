@@ -38,6 +38,17 @@ public sealed class Workspace : IDisposable
     /// <summary>From left to right and top to bottom.</summary>
     public IEnumerable<Pane> Panes => PanesOf(Root);
 
+    /// <summary>Whether the lists show hidden files, in all tabs.</summary>
+    public bool ShowHidden
+    {
+        get;
+        set
+        {
+            field = value;
+            foreach (var tab in Panes.SelectMany(p => p.Tabs)) tab.Browser.View.SetShowHidden(value);
+        }
+    }
+
     /// <param name="post">Runs something on the workspace's thread.</param>
     /// <param name="state">What <see cref="Save"/> returned; null, or something damaged, gives two panes side by side.</param>
     /// <param name="home">The folder new panes start with.</param>
@@ -123,7 +134,7 @@ public sealed class Workspace : IDisposable
 
     public FolderTab AddTab(Pane pane)
     {
-        var tab = new FolderTab(_files, _post, pane.Current.Folder);
+        var tab = NewTab(pane.Current.Folder);
         tab.Browser.View.SetOrder(pane.Current.Browser.View.Order);
         pane.Insert(IndexOf(pane, pane.Current) + 1, tab);
         return tab;
@@ -181,7 +192,14 @@ public sealed class Workspace : IDisposable
     private static IEnumerable<Pane> PanesOf(LayoutNode node) =>
         node is Split split ? PanesOf(split.First).Concat(PanesOf(split.Second)) : [(Pane)node];
 
-    private Pane NewPane(EntryPath folder) => new(new FolderTab(_files, _post, folder));
+    private Pane NewPane(EntryPath folder) => new(NewTab(folder));
+
+    private FolderTab NewTab(EntryPath folder)
+    {
+        var tab = new FolderTab(_files, _post, folder);
+        tab.Browser.View.SetShowHidden(ShowHidden);
+        return tab;
+    }
 
     private void Remove(Pane pane, Split split)
     {
@@ -235,7 +253,7 @@ public sealed class Workspace : IDisposable
         Pane? pane = null;
         foreach (var saved in state.Tabs.Where(t => Path.IsPathFullyQualified(t.Folder ?? "")))
         {
-            var tab = new FolderTab(_files, _post, EntryPath.Local(saved.Folder));
+            var tab = NewTab(EntryPath.Local(saved.Folder));
             tab.Browser.View.SetOrder(new EntryOrder(saved.Sort, saved.Descending));
             if (pane is null)
             {

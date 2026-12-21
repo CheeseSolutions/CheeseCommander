@@ -60,14 +60,12 @@ public sealed class FileListTests
     }
 
     [AvaloniaFact]
-    public void Enter_and_backspace_are_passed_on()
+    public void Enter_is_passed_on()
     {
         var calls = new List<string>();
         _list.Opened += entry => calls.Add(entry.Name);
-        _list.UpRequested += () => calls.Add("up");
         Press(PhysicalKey.Enter);
-        Press(PhysicalKey.Backspace);
-        Assert.Equal(["..", "up"], calls);
+        Assert.Equal([".."], calls);
     }
 
     [AvaloniaFact]

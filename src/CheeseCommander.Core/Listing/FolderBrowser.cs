@@ -34,6 +34,17 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
     /// <returns>False when it failed, or another folder was opened in the meantime.</returns>
     public Task<bool> OpenAsync(EntryPath folder, string? cursorOn = null) => OpenAsync(folder, cursorOn, step: null);
 
+    /// <summary>Opens a folder, or if that fails the nearest one above it that works.</summary>
+    public async Task OpenNearestAsync(EntryPath folder)
+    {
+        for (var next = folder; next is not null && !_disposed; next = next.Parent)
+        {
+            var request = _request + 1;
+            // It also stops when the user went elsewhere in the meantime.
+            if (await OpenAsync(next) || request != _request) return;
+        }
+    }
+
     public Task<bool> BackAsync() => StepAsync(_back, _forward);
 
     public Task<bool> ForwardAsync() => StepAsync(_forward, _back);
@@ -123,11 +134,7 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
         }
         catch (DirectoryNotFoundException)
         {
-            for (var above = folder.Parent; above is not null && request == _request && !_disposed; above = above.Parent)
-            {
-                if (await OpenAsync(above)) return;
-                request = _request;
-            }
+            if (request == _request && !_disposed && folder.Parent is { } parent) await OpenNearestAsync(parent);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

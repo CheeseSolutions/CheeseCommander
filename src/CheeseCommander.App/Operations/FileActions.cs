@@ -1,0 +1,180 @@
+using CheeseCommander.App.Dialogs;
+using CheeseCommander.Core.Files;
+using CheeseCommander.Core.Listing;
+using CheeseCommander.Core.Operations;
+using CheeseCommander.Core.Workspaces;
+
+namespace CheeseCommander.App.Operations;
+
+/// <summary>What the file commands do: ask what is needed, start the operation, and show its result in the panes.</summary>
+internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOperations operations, DialogQueue dialogs, Action<string> notify)
+{
+    private const int NamesShown = 8;
+
+    private string _mask = "*";
+
+    /// <summary>Files were changed; the free space may be different.</summary>
+    public event Action? Changed;
+
+    public Task CopyAsync() => TransferAsync(move: false);
+
+    public Task MoveAsync() => TransferAsync(move: true);
+
+    public async Task RenameAsync()
+    {
+        var tab = workspace.Active.Current;
+        // The one at the cursor, whatever is marked.
+        if (tab.Browser.Folder is not { } folder || tab.Browser.View.Current is not { } entry || entry == FolderView.Up) return;
+        var stem = entry.IsFolder || entry.Extension.Length == 0 ? entry.Name.Length : entry.Name.Length - entry.Extension.Length - 1;
+        var name = await AskTextAsync($"Rename '{entry.Name}'", "Rename", entry.Name, text => NameProblem(folder, text), stem);
+        if (name is null || name == entry.Name) return;
+        await RunAsync(tab, OperationRequest.MoveAs(folder.Child(entry.Name), folder, name));
+        tab.Browser.View.MoveTo(name);
+    }
+
+    public async Task NewFolderAsync()
+    {
+        var tab = workspace.Active.Current;
+        if (tab.Browser.Folder is not { } folder) return;
+        var text = tab.Browser.View.Current is { } entry && entry != FolderView.Up ? entry.Name : "";
+        string? problem = null;
+        while (true)
+        {
+            var name = await AskTextAsync("New folder", "Create", text, t => NameProblem(folder, t), problem: problem);
+            if (name is null) return;
+            try
+            {
+                await files.CreateFolderAsync(folder.Child(name));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                (text, problem) = (name, e.Message);
+                continue;
+            }
+            await tab.Browser.RefreshAsync();
+            if (folder.Equals(tab.Browser.Folder)) tab.Browser.View.MoveTo(name);
+            return;
+        }
+    }
+
+    public Task TrashAsync() => DeleteAsync("Move to the trash?", "Move to trash", danger: false, OperationRequest.Trash);
+
+    public Task DeleteAsync() => DeleteAsync("Delete permanently?", "Delete", danger: true, OperationRequest.Delete);
+
+    public async Task MarkAsync(bool mark)
+    {
+        var view = workspace.Active.Current.Browser.View;
+        var masks = await AskTextAsync(mark ? "Mark files" : "Unmark files", mark ? "Mark" : "Unmark", _mask, _ => null, message: "Names such as *.jpg; *.png");
+        if (masks is null) return;
+        _mask = masks;
+        view.MarkFiles(masks, mark);
+    }
+
+    private static string? NameProblem(EntryPath folder, string name)
+    {
+        try
+        {
+            folder.Child(name);
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return "This cannot be a name.";
+        }
+    }
+
+    private static string Count(int count) => count == 1 ? "1 item" : $"{count} items";
+
+    private async Task TransferAsync(bool move)
+    {
+        var tab = workspace.Active.Current;
+        if (Selected(tab) is not { } sources) return;
+        var folder = tab.Folder;
+        var target = workspace.Target?.Current.Folder ?? folder;
+        var title = (move ? "Move " : "Copy ") + (sources.Count == 1 ? $"'{sources[0].Name}'" : Count(sources.Count)) + " to";
+        var text = await AskTextAsync(
+            title,
+            move ? "Move" : "Copy",
+            TargetInput.Suggest(sources, target),
+            t => TargetInput.Read(t, sources, folder, move) is null ? "This cannot be a path." : null);
+        if (text is null) return;
+        await RunAsync(tab, TargetInput.Read(text, sources, folder, move)!);
+    }
+
+    private async Task DeleteAsync(string title, string action, bool danger, Func<IReadOnlyList<EntryPath>, OperationRequest> request)
+    {
+        var tab = workspace.Active.Current;
+        if (Selected(tab) is not { } sources) return;
+        var confirm = new DialogButton(action, IsDefault: true, IsDanger: danger);
+        var names = sources.Take(NamesShown).Select(s => s.Name);
+        var answer = await dialogs.AskAsync(new Dialog
+        {
+            Title = title,
+            Message = danger ? $"{Count(sources.Count)} in {tab.Folder}. This cannot be undone." : $"{Count(sources.Count)} in {tab.Folder}",
+            Details = [.. names, .. sources.Count > NamesShown ? [$"and {sources.Count - NamesShown} more"] : Array.Empty<string>()],
+            Buttons = [confirm, new DialogButton("Cancel")],
+        });
+        if (answer == confirm) await RunAsync(tab, request(sources));
+    }
+
+    /// <summary>The marked entries or the one at the cursor; null, with a notice, when there are none.</summary>
+    private IReadOnlyList<EntryPath>? Selected(FolderTab tab)
+    {
+        if (tab.Browser.Folder is { } folder && tab.Browser.View.Targets is { Count: > 0 } targets) return [.. targets.Select(t => folder.Child(t.Name))];
+        notify("There is nothing to work on: mark something, or move to it.");
+        return null;
+    }
+
+    private async Task RunAsync(FolderTab tab, OperationRequest request)
+    {
+        var folder = tab.Folder;
+        var operation = operations.Enqueue(request);
+        await operation.Finished;
+
+        // The panes watch their folders, but not every disk can be watched.
+        var changed = request.Sources.Select(s => s.Parent).Append(request.TargetFolder).OfType<EntryPath>().ToHashSet();
+        await Task.WhenAll(workspace.Panes.Select(p => p.Current.Browser).Where(b => b.Folder is { } shown && changed.Contains(shown)).Select(b => b.RefreshAsync()));
+        Changed?.Invoke();
+
+        if (operation.State == OperationState.Done && folder.Equals(tab.Browser.Folder)) tab.Browser.View.Unmark(request.Sources.Select(s => s.Name));
+        notify(Summary(operation));
+        if (operation.State == OperationState.Failed) await dialogs.TellAsync("The operation stopped", operation.Errors[^1].Message);
+    }
+
+    private static string Summary(Operation operation)
+    {
+        var request = operation.Request;
+        var done = request.Kind switch
+        {
+            OperationKind.Copy => "copying",
+            OperationKind.Move => request.NewName is not null && request.TargetFolder!.Equals(request.Sources[0].Parent) ? "renaming" : "moving",
+            OperationKind.Trash => "moving to the trash:",
+            _ => "deleting",
+        };
+        return operation.State switch
+        {
+            OperationState.Cancelled => "Cancelled. What was already done stays.",
+            OperationState.Failed => "Stopped because of a problem.",
+            _ when operation.Errors.Count > 0 => $"Finished, but skipped {Count(operation.Errors.Count)} with problems.",
+            _ => $"Finished {done} {(request.Sources.Count == 1 ? $"'{request.Sources[0].Name}'" : Count(request.Sources.Count))}{(operation.Skipped > 0 ? $", {operation.Skipped} skipped" : "")}",
+        };
+    }
+
+    private async Task<string?> AskTextAsync(
+        string title, string action, string text, Func<string, string?> check, int? selected = null, string? message = null, string? problem = null)
+    {
+        var confirm = new DialogButton(action, IsDefault: true, Checks: true);
+        var dialog = new Dialog
+        {
+            Title = title,
+            Message = message,
+            HasInput = true,
+            Input = text,
+            Selected = selected,
+            Check = check,
+            Problem = problem,
+            Buttons = [confirm, new DialogButton("Cancel")],
+        };
+        return await dialogs.AskAsync(dialog) == confirm ? dialog.Input : null;
+    }
+}

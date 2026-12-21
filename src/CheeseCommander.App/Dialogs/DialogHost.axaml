@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="using:System"
+             xmlns:d="using:CheeseCommander.App.Dialogs"
+             x:Class="CheeseCommander.App.Dialogs.DialogHost"
+             x:DataType="d:Dialog"
+             IsVisible="False">
+  <Border Background="{DynamicResource Scrim}">
+    <Border Name="Card" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1"
+            CornerRadius="8" Padding="20" Margin="24" MinWidth="420" MaxWidth="640"
+            HorizontalAlignment="Center" VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Cycle">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap"
+                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl ItemsSource="{Binding Details}" IsVisible="{Binding Details.Count}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="sys:String">
+              <TextBlock Classes="muted" Text="{Binding}" TextTrimming="CharacterEllipsis" Margin="0,1" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBox Name="InputBox" Text="{Binding Input}" IsVisible="{Binding HasInput}" />
+        <TextBlock Name="ProblemText" Text="{Binding Problem}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap"
+                   IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <CheckBox Content="{Binding CheckBoxText}" IsChecked="{Binding IsChecked}"
+                  IsVisible="{Binding CheckBoxText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <WrapPanel Name="ButtonRow" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8" />
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

@@ -25,10 +25,7 @@ public sealed class FolderTab : IDisposable
     {
         if (_opened) return;
         _opened = true;
-        for (var folder = _start; folder is not null; folder = folder.Parent)
-        {
-            if (await Browser.OpenAsync(folder) || Browser.Folder is not null) return;
-        }
+        await Browser.OpenNearestAsync(_start);
     }
 
     public void Dispose() => Browser.Dispose();

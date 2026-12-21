@@ -19,6 +19,12 @@ public sealed class Settings
     /// <summary>The panes and tabs of the last run; null gives two panes.</summary>
     public LayoutState? Layout { get; set; }
 
+    /// <summary>The lists show hidden files.</summary>
+    public bool ShowHidden { get; set; }
+
+    /// <summary>The shortcuts that differ from the defaults, per command id.</summary>
+    public Dictionary<string, string[]>? Shortcuts { get; set; }
+
     /// <summary>An AppImage not in the applications menu said so once, on start.</summary>
     public bool DesktopEntryHinted { get; set; }
 

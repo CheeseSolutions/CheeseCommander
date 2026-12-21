@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cs="using:CheeseSolutions.Avalonia"
+             xmlns:s="using:CheeseCommander.App.Shortcuts"
+             x:Class="CheeseCommander.App.Shortcuts.ShortcutsView"
+             x:DataType="s:ShortcutsViewModel"
+             Background="{DynamicResource Background}">
+  <DockPanel MaxWidth="820" Margin="20,16">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Button Name="CloseButton" DockPanel.Dock="Right" Classes="flat" ToolTip.Tip="Close (Escape)">
+        <cs:Icon Data="{x:Static cs:Icons.X}" Width="16" Height="16" />
+      </Button>
+      <TextBlock Classes="heading" Text="Keyboard shortcuts" VerticalAlignment="Center" />
+    </DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Button DockPanel.Dock="Right" Content="Reset all" Margin="8,0,0,0" Command="{Binding ResetAll}" IsEnabled="{Binding HasChanges}" />
+      <TextBox Name="SearchBox" PlaceholderText="Search for a command or a key" Text="{Binding Search}" />
+    </DockPanel>
+    <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="0,12,0,0" TextWrapping="Wrap"
+               Text="Arrows, Enter, Space, Insert and letters always work the file list. Commands without a key are in the menu." />
+    <ScrollViewer>
+      <ItemsControl Name="List" ItemsSource="{Binding Rows}" Margin="0,0,14,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="s:ShortcutRow">
+            <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,4">
+              <StackPanel>
+                <Grid ColumnDefinitions="140,220,*,Auto">
+                  <TextBlock Classes="muted" Text="{Binding Group}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                  <ItemsControl Grid.Column="2" ItemsSource="{Binding Keys}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="6" LineSpacing="4" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="s:ShortcutKey">
+                        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="4" Padding="6,1,1,1">
+                          <StackPanel Orientation="Horizontal" Spacing="2">
+                            <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+                            <Button Classes="flat" Padding="3" Command="{Binding Remove}" ToolTip.Tip="{Binding RemoveText}" AutomationProperties.Name="{Binding RemoveText}">
+                              <cs:Icon Data="{x:Static cs:Icons.X}" Width="11" Height="11" />
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4">
+                    <Button Classes="flat" Padding="6" Command="{Binding Reset}" IsVisible="{Binding IsChanged}" ToolTip.Tip="Back to the default keys" AutomationProperties.Name="Back to the default keys">
+                      <cs:Icon Data="{x:Static cs:Icons.RotateCcw}" Width="14" Height="14" />
+                    </Button>
+                    <Button Classes="flat" Padding="6" Command="{Binding Record}" ToolTip.Tip="Add a shortcut" AutomationProperties.Name="Add a shortcut">
+                      <cs:Icon Data="{x:Static cs:Icons.Plus}" Width="14" Height="14" />
+                    </Button>
+                  </StackPanel>
+                </Grid>
+                <WrapPanel Margin="140,4,0,4" ItemSpacing="10" IsVisible="{Binding IsRecording}">
+                  <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center"
+                             IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <Button Content="Use it here instead" Command="{Binding Take}" IsVisible="{Binding CanTake}" Focusable="False" />
+                  <TextBlock Classes="muted" Text="Press the new keys, or Escape to stop." VerticalAlignment="Center" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -51,9 +51,6 @@ public sealed class FileList : Control
     /// <summary>Enter or a double click on a row.</summary>
     public event Action<FileEntry>? Opened;
 
-    /// <summary>Backspace.</summary>
-    public event Action? UpRequested;
-
     public FolderView? View
     {
         get => _view;
@@ -149,10 +146,6 @@ public sealed class FileList : Control
         {
             Opened?.Invoke(current);
         }
-        else if (e.Key == Key.Back && !shift)
-        {
-            UpRequested?.Invoke();
-        }
         else
         {
             return;
@@ -178,17 +171,24 @@ public sealed class FileList : Control
     {
         base.OnPointerPressed(e);
         var point = e.GetCurrentPoint(this);
-        if (e.Handled || _view is not { } view || !point.Properties.IsLeftButtonPressed) return;
+        var isRight = point.Properties.IsRightButtonPressed;
+        if (e.Handled || _view is not { } view || !(isRight || point.Properties.IsLeftButtonPressed)) return;
         Focus(NavigationMethod.Pointer);
         e.Handled = true;
 
         if (point.Position.Y < HeaderHeight)
         {
-            view.SortBy(Columns().At(point.Position.X));
+            if (!isRight) view.SortBy(Columns().At(point.Position.X));
             return;
         }
         var row = Top + (int)((point.Position.Y - HeaderHeight) / RowHeight);
         if (row >= view.Rows.Count) return;
+        if (isRight)
+        {
+            // The menu that follows works on this row, or on the marked ones.
+            view.MoveTo(row);
+            return;
+        }
         if (e.KeyModifiers == KeyModifiers.Shift) view.MarkRange(view.Cursor, row);
         if (e.KeyModifiers == KeyModifiers.Control) view.ToggleMark(row);
         view.MoveTo(row);

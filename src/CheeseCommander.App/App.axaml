@@ -50,8 +50,13 @@
       <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
 
+    <Style Selector="Button.danger">
+      <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+
     <!-- Title bar buttons -->
-    <Style Selector="ToggleButton.chrome">
+    <Style Selector="ToggleButton.chrome, Button.chrome">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
       <Setter Property="BorderThickness" Value="0" />
@@ -61,7 +66,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector="ToggleButton.chrome:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chrome:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ToggleButton.chrome:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.chrome:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chrome:checked /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Hover}" />
       <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
