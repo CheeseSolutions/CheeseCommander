@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using CheeseCommander.Core.Files;
 using CheeseSolutions.Avalonia;
 
 namespace CheeseCommander.App;
@@ -23,6 +25,11 @@ public sealed partial class MainWindow : Window
     {
         DataContext = viewModel;
         viewModel.OpenUrl = url => Launcher.LaunchUriAsync(new Uri(url));
+        viewModel.OpenFile = path => Launcher.LaunchFileInfoAsync(new FileInfo(path));
+        Files.View = viewModel.Browser.View;
+        Files.Opened += entry => _ = viewModel.OpenEntryAsync(entry);
+        Files.UpRequested += () => _ = viewModel.Browser.UpAsync();
+        Closed += (_, _) => viewModel.Dispose();
         // The window reopens where it was.
         WindowPlacement.Track(this, app.Settings.Settings.Window, placement =>
         {
@@ -31,6 +38,8 @@ public sealed partial class MainWindow : Window
         });
         Opened += async (_, _) =>
         {
+            Files.Focus();
+            await viewModel.Browser.OpenAsync(EntryPath.Local(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
             viewModel.Updates.ShowWhatsNewIfUpdated();
             viewModel.CheckMenuEntry();
             await viewModel.Updates.CheckOnStartAsync();

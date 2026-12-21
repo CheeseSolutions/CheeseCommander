@@ -11,12 +11,16 @@ CheeseCommander.App ──► CheeseCommander.Core
   - `Operations`: `FileOperations` runs copies, moves and deletes one after another on its own thread. An
     `OperationRunner` first reads the source tree, then works through it, and asks about conflicts and errors through
     `IOperationPrompts`. Files are written under a temporary name (`.*.cheesecommander-part`) and renamed when complete.
+  - `Listing`: `FolderView` is what a file list shows (rows, cursor, marks, order, filter); `FolderBrowser` walks through
+    folders and keeps the view up to date from the watcher.
   - `Native`: the P/Invokes: rename without the silent copy, cloning, `CopyFileEx`, and the three systems' trash
     (`ITrash`, which never deletes for good).
 - **CheeseCommander.App**: `Program` runs the updater's startup hooks, then `AppMain` composes the app from the CheeseHub
   runtime packages: `AppPaths` (folders), `AppLog` (rolling log), `JsonSettingsStore<Settings>` (settings),
   `UpdateFlow` (updates); then Avalonia starts `App` (CheeseTheme: the suite palette and accent) and `MainWindow`
   (CheeseSolutions.Avalonia window chrome, `WindowPlacement`, update banner and What's new) on `MainViewModel`.
+  - `Controls/FileList` draws the visible rows of a `FolderView` itself: no item containers, so a folder of 100,000
+    entries costs as much per frame as a small one.
 
 ## Deviations from the suite
 - **No Flatpak** (CheeseHub R28, SHOULD): its sandbox hides parts of the host's files and stops the app from starting
