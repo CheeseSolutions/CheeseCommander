@@ -191,6 +191,17 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         {
             await browser.OpenAsync(folder.Child(entry.Name));
         }
+        else if (Programs.Runs(folder.Child(entry.Name), entry))
+        {
+            try
+            {
+                new ProgramCall(folder.Child(entry.Name).Path, []).Start(folder.Path);
+            }
+            catch (IOException e)
+            {
+                Notify(e.Message);
+            }
+        }
         else if (OpenFile is { } open && !await open(folder.Child(entry.Name).Path))
         {
             Notify($"'{entry.Name}' could not be opened.");
