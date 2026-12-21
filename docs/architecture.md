@@ -24,6 +24,7 @@ CheeseCommander.App ──► CheeseCommander.Core
     offsets, so the file's size does not matter.
   - `Programs`: `ProgramCall` is a program with arguments as the user types it, such as the editor; `ShellCommand` runs a
     line in the user's shell and captures its output; `Terminals` finds a terminal app.
+  - `Commands/CommandSearch` finds commands by parts of words, for the palette (F1).
   - `Places`: `Drives` lists the disks a person would look for, and does not wait for a network drive that is gone.
   - `Native`: the P/Invokes: rename without the silent copy, cloning, `CopyFileEx`, and the three systems' trash
     (`ITrash`, which never deletes for good).

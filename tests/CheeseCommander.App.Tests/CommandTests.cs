@@ -170,7 +170,7 @@ public sealed class CommandTests : IDisposable
     [AvaloniaFact]
     public void A_shortcut_is_recorded_taken_from_another_command_and_saved()
     {
-        _app.Press(PhysicalKey.F1);
+        _app.Press(PhysicalKey.K, RawInputModifiers.Control);
         var page = _app.ViewModel.Shortcuts;
         page.Search = "f7";
         Assert.Equal(["New folder", "Search for files"], page.Rows.Select(r => r.Name));
@@ -404,6 +404,29 @@ public sealed class CommandTests : IDisposable
         Assert.Contains("does not exist", _app.ViewModel.Status, StringComparison.Ordinal);
         Assert.Equal([_app.Folder, _app.In("dir"), _app.In("dir")], _app.ViewModel.Workspace.Active.Tabs.Select(t => t.Folder.Path));
         Assert.Equal("a.txt", View.Current!.Name);
+    }
+
+    [AvaloniaFact]
+    public async Task The_palette_finds_a_command_runs_it_and_remembers_it()
+    {
+        await _app.OpenAsync("dir", "a.txt");
+        _app.Press(PhysicalKey.F1);
+        Assert.True(_app.ViewModel.PaletteOpen);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        _app.Window.KeyTextInput("hidden");
+        Assert.Equal("view.hidden", _app.ViewModel.Palette.Rows[0].Command.Id);
+        Assert.Equal(["Ctrl+H"], _app.ViewModel.Palette.Rows[0].Keys);
+        var hidden = _app.ViewModel.Workspace.ShowHidden;
+        _app.Press(PhysicalKey.Enter);
+        Assert.False(_app.ViewModel.PaletteOpen);
+        Assert.NotEqual(hidden, _app.ViewModel.Workspace.ShowHidden);
+        Assert.IsType<FileList>(_app.Window.FocusManager!.GetFocusedElement());
+
+        _app.Press(PhysicalKey.P, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.Equal(("view.hidden", "Recently used"), (_app.ViewModel.Palette.Rows[0].Command.Id, _app.ViewModel.Palette.Rows[0].Group));
+        _app.Press(PhysicalKey.Escape);
+        Assert.False(_app.ViewModel.PaletteOpen);
+        Assert.Equal(["view.hidden"], _app.Settings.RecentCommands);
     }
 
     [AvaloniaFact]

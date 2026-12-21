@@ -31,6 +31,9 @@ public sealed class Settings
     /// <summary>The folders in the places menu, in the user's order.</summary>
     public List<string> Bookmarks { get; set; } = [];
 
+    /// <summary>The commands last run from the palette, the latest first.</summary>
+    public List<string> RecentCommands { get; set; } = [];
+
     /// <summary>The shortcuts that differ from the defaults, per command id.</summary>
     public Dictionary<string, string[]>? Shortcuts { get; set; }
 
