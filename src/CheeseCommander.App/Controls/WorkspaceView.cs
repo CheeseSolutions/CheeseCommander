@@ -25,6 +25,9 @@ public sealed class WorkspaceView : Decorator
     /// <summary>The menu of the lists' rows; set before <see cref="Workspace"/>.</summary>
     internal MenuFlyout? RowMenu { get; set; }
 
+    /// <summary>Makes the menu with the drives; set before <see cref="Workspace"/>.</summary>
+    internal PlacesMenu? Places { get; set; }
+
     /// <summary>Set once.</summary>
     internal Workspace? Workspace
     {
@@ -77,7 +80,7 @@ public sealed class WorkspaceView : Decorator
         {
             if (!_panes.TryGetValue(pane, out var view))
             {
-                view = new PaneView(_workspace!, pane, RowMenu);
+                view = new PaneView(_workspace!, pane, RowMenu, Places);
                 view.FileOpened += (sender, entry) => Opened?.Invoke(sender.Pane, entry);
                 view.Dropped += (paths, folder, move) => Dropped?.Invoke(paths, folder, move);
                 _panes.Add(pane, view);

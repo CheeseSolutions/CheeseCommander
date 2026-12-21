@@ -23,5 +23,5 @@ jobs:
       # One test project of tests/ per line, with the fewest tests it may run (app-ci.yml): raise the minimums as the
       # suites grow.
       test-suites: |
-        CheeseCommander.Core.Tests 114
-        CheeseCommander.App.Tests 30
+        CheeseCommander.Core.Tests 122
+        CheeseCommander.App.Tests 32

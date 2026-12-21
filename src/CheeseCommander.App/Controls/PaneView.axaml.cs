@@ -20,6 +20,7 @@ public sealed partial class PaneView : UserControl
     private const double EdgeShare = 0.25;
 
     private readonly Workspace _workspace = null!;
+    private readonly PlacesMenu? _places;
     private FolderTab? _shown;
     private DiskSpace? _space;
     private (FolderTab Tab, Point Start)? _pressed;
@@ -31,10 +32,12 @@ public sealed partial class PaneView : UserControl
         InitializeComponent();
     }
 
-    internal PaneView(Workspace workspace, Pane pane, MenuFlyout? rowMenu)
+    internal PaneView(Workspace workspace, Pane pane, MenuFlyout? rowMenu, PlacesMenu? places)
         : this()
     {
         _workspace = workspace;
+        _places = places;
+        PlacesButton.Click += (_, _) => _ = OpenPlacesAsync();
         Pane = pane;
         AddButton.Click += (_, _) => _workspace.AddTab(Pane);
         SplitRightItem.Click += (_, _) => _workspace.Split(Pane, down: false);
@@ -72,6 +75,15 @@ public sealed partial class PaneView : UserControl
     {
         PathBox.Focus();
         PathBox.SelectAll();
+    }
+
+    internal async Task OpenPlacesAsync()
+    {
+        if (_places is null) return;
+        var menu = await _places.CreateAsync(Pane);
+        menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
+        menu.Closed += (_, _) => FocusList();
+        menu.ShowAt(PlacesButton);
     }
 
     /// <summary>Shows the filter box, which stays as long as it filters.</summary>

@@ -22,6 +22,9 @@ public sealed class Settings
     /// <summary>The lists show hidden files.</summary>
     public bool ShowHidden { get; set; }
 
+    /// <summary>The folders in the places menu, in the user's order.</summary>
+    public List<string> Bookmarks { get; set; } = [];
+
     /// <summary>The shortcuts that differ from the defaults, per command id.</summary>
     public Dictionary<string, string[]>? Shortcuts { get; set; }
 

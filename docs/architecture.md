@@ -19,6 +19,7 @@ CheeseCommander.App ──► CheeseCommander.Core
     the target of copies (the pane used before it). `LayoutState` is its saved form, in the settings.
   - `Commands`: a `Command` is anything the user can do; the `Keymap` says which `Shortcut`s run it, from the defaults
     and the user's changes (only those are saved). A shortcut belongs to one command at most.
+  - `Places`: `Drives` lists the disks a person would look for, and does not wait for a network drive that is gone.
   - `Native`: the P/Invokes: rename without the silent copy, cloning, `CopyFileEx`, and the three systems' trash
     (`ITrash`, which never deletes for good).
 - **CheeseCommander.App**: `Program` runs the updater's startup hooks, then `AppMain` composes the app from the CheeseHub
