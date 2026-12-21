@@ -53,7 +53,7 @@ internal sealed class TestWindow : IDisposable
         Assert.True(condition());
     }
 
-    public string In(string path) => Path.Combine(Folder, path);
+    public string In(string path) => Path.Combine(Folder, path.Replace('/', Path.DirectorySeparatorChar));
 
     public void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
