@@ -17,7 +17,7 @@ public sealed record FileEntry
     /// <summary>Hidden by the OS's convention: a leading dot, or the hidden attribute.</summary>
     public bool IsHidden { get; init; }
 
-    /// <summary>In bytes; null for a folder, whose size is not known without walking it.</summary>
+    /// <summary>In bytes; null for a folder until someone walks it to find out.</summary>
     public long? Size { get; init; }
 
     public DateTimeOffset Modified { get; init; }

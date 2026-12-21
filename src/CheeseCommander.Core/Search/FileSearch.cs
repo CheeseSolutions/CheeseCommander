@@ -47,7 +47,7 @@ public sealed class FileSearch(IFileSystem files, SearchQuery query)
             foreach (var entry in shown.Where(e => e.IsFolder && !e.IsLink).Reverse())
             {
                 var path = folder.Child(entry.Name);
-                if (!IsMadeUp(path)) waiting.Push(path);
+                if (!path.IsMadeUp) waiting.Push(path);
             }
 
             var hits = shown.Where(e => _names.IsEmpty || _names.Match(e.Name));
@@ -68,9 +68,6 @@ public sealed class FileSearch(IFileSystem files, SearchQuery query)
                 });
         }
     }
-
-    /// <summary>Linux shows its inner state as files there; some are endless.</summary>
-    private static bool IsMadeUp(EntryPath path) => OperatingSystem.IsLinux() && path is { Container: null, Path: "/proc" or "/sys" };
 
     private async ValueTask<bool> ContainsAsync(EntryPath path, CancellationToken cancellationToken)
     {
