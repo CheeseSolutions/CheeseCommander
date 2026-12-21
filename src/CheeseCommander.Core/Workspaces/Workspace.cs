@@ -72,8 +72,36 @@ public sealed class Workspace : IDisposable
     public Pane Split(Pane pane, bool down)
     {
         var added = NewPane(pane.Current.Folder);
+        Halve(pane, down ? Side.Bottom : Side.Right, added);
+        LayoutChanged?.Invoke();
+        ActiveChanged?.Invoke();
+        return added;
+    }
+
+    /// <summary>
+    /// Halves a pane and moves a tab to the new half, which becomes active. A pane left without tabs closes. Does
+    /// nothing for the only tab of the halved pane itself.
+    /// </summary>
+    public void SplitOff(Pane from, FolderTab tab, Pane pane, Side side)
+    {
+        if (!from.Tabs.Contains(tab) || (from == pane && from.Tabs.Count == 1)) return;
+        Halve(pane, side, new Pane(tab));
+        if (from.Tabs.Count == 1)
+        {
+            Remove(from, from.Parent!);
+            return;
+        }
+        from.Remove(tab);
+        LayoutChanged?.Invoke();
+        ActiveChanged?.Invoke();
+    }
+
+    /// <summary>Puts a new pane next to one, as the active one. The caller raises the events.</summary>
+    private void Halve(Pane pane, Side side, Pane added)
+    {
         var above = pane.Parent;
-        var split = new Split(down, pane, added);
+        var down = side is Side.Top or Side.Bottom;
+        var split = side is Side.Left or Side.Top ? new Split(down, added, pane) : new Split(down, pane, added);
         if (above is null)
         {
             Root = split;
@@ -83,9 +111,6 @@ public sealed class Workspace : IDisposable
             above.Replace(pane, split);
         }
         _used.Insert(0, added);
-        LayoutChanged?.Invoke();
-        ActiveChanged?.Invoke();
-        return added;
     }
 
     /// <summary>Closes a pane with its tabs; its neighbour takes the space. The last pane stays.</summary>

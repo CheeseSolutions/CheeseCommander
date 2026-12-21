@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
@@ -14,11 +15,14 @@ public sealed partial class PaneView : UserControl
 {
     private const double DragDistance = 6;
 
+    /// <summary>How far from its edges, as a part of its size, a list takes a dropped tab as a new pane.</summary>
+    private const double EdgeShare = 0.25;
+
     private readonly Workspace _workspace = null!;
     private FolderTab? _shown;
     private DiskSpace? _space;
     private (FolderTab Tab, Point Start)? _pressed;
-    private PaneView? _drop;
+    private (PaneView View, Side? Side)? _drop;
 
     /// <summary>For the previewer.</summary>
     public PaneView()
@@ -196,7 +200,7 @@ public sealed partial class PaneView : UserControl
                     Children =
                     {
                         close,
-                        new TextBlock { Text = tab.Folder.Name, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = tab.Folder.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis },
                     },
                 },
             };
@@ -235,7 +239,7 @@ public sealed partial class PaneView : UserControl
         if (_pressed is not { } pressed) return;
         var position = e.GetPosition(null);
         if (_drop is null && Point.Distance(position, pressed.Start) < DragDistance) return;
-        SetDrop(PaneAt(position));
+        SetDrop(DropAt(position));
         Cursor = new Cursor(_drop is null ? StandardCursorType.No : StandardCursorType.DragMove);
     }
 
@@ -244,8 +248,15 @@ public sealed partial class PaneView : UserControl
         var (pressed, drop) = (_pressed, _drop);
         EndDrag();
         e.Pointer.Capture(null);
-        if (pressed is not { } from || drop is null) return;
-        _workspace.MoveTab(Pane, from.Tab, drop.Pane, drop.TabIndexAt(e.GetPosition(drop.TabStrip)));
+        if (pressed is not { } from || drop is not { } to) return;
+        if (to.Side is { } side)
+        {
+            _workspace.SplitOff(Pane, from.Tab, to.View.Pane, side);
+        }
+        else
+        {
+            _workspace.MoveTab(Pane, from.Tab, to.View.Pane, to.View.TabIndexAt(e.GetPosition(to.View.TabStrip)));
+        }
     }
 
     private void EndDrag()
@@ -257,12 +268,53 @@ public sealed partial class PaneView : UserControl
         BuildTabs();
     }
 
-    private void SetDrop(PaneView? pane)
+    private void SetDrop((PaneView View, Side? Side)? drop)
     {
-        if (pane == _drop) return;
-        _drop?.Classes.Remove("drop");
-        _drop = pane;
-        _drop?.Classes.Add("drop");
+        if (drop == _drop) return;
+        _drop?.View.Classes.Remove("drop");
+        _drop = drop;
+        if (drop is not { } to) return;
+        to.View.ShowDrop(to.Side);
+        to.View.Classes.Add("drop");
+    }
+
+    /// <summary>Covers the part of the pane the tab would take: a half, or all of it.</summary>
+    private void ShowDrop(Side? side)
+    {
+        Drop.Width = side is Side.Left or Side.Right ? Bounds.Width / 2 : double.NaN;
+        Drop.Height = side is Side.Top or Side.Bottom ? Bounds.Height / 2 : double.NaN;
+        Drop.HorizontalAlignment = side switch
+        {
+            Side.Left => HorizontalAlignment.Left,
+            Side.Right => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Stretch,
+        };
+        Drop.VerticalAlignment = side switch
+        {
+            Side.Top => VerticalAlignment.Top,
+            Side.Bottom => VerticalAlignment.Bottom,
+            _ => VerticalAlignment.Stretch,
+        };
+    }
+
+    /// <summary>Where a dragged tab of this pane would go; null where it cannot be dropped.</summary>
+    private (PaneView View, Side? Side)? DropAt(Point position)
+    {
+        if (PaneAt(position) is not { } view) return null;
+        var inList = TopLevel.GetTopLevel(this)!.TranslatePoint(position, view.Files) ?? default;
+        // Its own tabs reorder, but its own list has nothing to offer except a split.
+        if (inList.Y < 0) return (view, null);
+        var side = view.SideAt(inList);
+        if (view != this) return (view, side);
+        return side is not null && Pane.Tabs.Count > 1 ? (view, side) : null;
+    }
+
+    /// <summary>The edge of the list that a point is close to.</summary>
+    private Side? SideAt(Point position)
+    {
+        var (x, y) = (position.X / Files.Bounds.Width, position.Y / Files.Bounds.Height);
+        var (distance, side) = new[] { (x, Side.Left), (1 - x, Side.Right), (y, Side.Top), (1 - y, Side.Bottom) }.MinBy(e => e.Item1);
+        return distance < EdgeShare ? side : null;
     }
 
     private PaneView? PaneAt(Point position) =>
