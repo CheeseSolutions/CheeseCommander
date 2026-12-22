@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file. The format is b
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It is generated from `changes/unreleased/` at each
 release (`dotnet cheese changes release`).
 
+## [0.3.0] - 2026-12-22
+
+### Added
+- Click a folder in the path above a list to go there; double-click the path, or click beside it, to edit it as text.
+- The mouse's back and forward buttons go through the folders you visited, in the pane under the pointer.
+
+### Fixed
+- Dragging files between panes on Linux shows the copy or move cursor instead of the forbidden one.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
