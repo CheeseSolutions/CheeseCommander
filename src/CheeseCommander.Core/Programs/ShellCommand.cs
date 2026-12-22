@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
+using CheeseCommander.Core.Native;
 
 namespace CheeseCommander.Core.Programs;
 
@@ -18,8 +20,8 @@ public static class ShellCommand
     /// <exception cref="OperationCanceledException">It was cancelled; the command and what it started are stopped.</exception>
     public static async Task<int> RunAsync(string line, string folder, Action<string> output, CancellationToken cancellationToken)
     {
-        var start = Shell(line);
-        start.WorkingDirectory = folder;
+        var start = Flatpak.Inside ? OutsideShell(line, folder) : Shell(line);
+        if (!Flatpak.Inside) start.WorkingDirectory = folder;
         start.RedirectStandardInput = true;
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
@@ -32,9 +34,12 @@ public static class ShellCommand
 
         var gate = new Lock();
         var done = false;
+        // Outside a sandbox the shell first says its process group: killing flatpak-spawn would leave the command running.
+        int? group = null;
+        var groupKnown = !Flatpak.Inside;
         var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var process = new Process { StartInfo = start, EnableRaisingEvents = true };
-        process.OutputDataReceived += OnLine;
+        process.OutputDataReceived += OnOutput;
         process.ErrorDataReceived += OnLine;
         process.Exited += (_, _) => exited.TrySetResult();
         try
@@ -51,7 +56,7 @@ public static class ShellCommand
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         // Right in the call that cancels: when the app quits, nothing runs after it.
-        using (cancellationToken.Register(() => Kill(process)))
+        using (cancellationToken.Register(Stop))
         {
             await exited.Task;
         }
@@ -63,6 +68,32 @@ public static class ShellCommand
         _ = closed.ContinueWith(_ => process.Dispose(), TaskScheduler.Default);
         cancellationToken.ThrowIfCancellationRequested();
         return code;
+
+        void Stop()
+        {
+            lock (gate)
+            {
+                // OnOutput stops it as soon as the group is known.
+                if (!groupKnown) return;
+            }
+            if (group is { } number) Flatpak.KillOutside(number);
+            Kill(process);
+        }
+
+        void OnOutput(object sender, DataReceivedEventArgs e)
+        {
+            if (groupKnown)
+            {
+                OnLine(sender, e);
+                return;
+            }
+            lock (gate)
+            {
+                group = int.TryParse(e.Data, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+                groupKnown = true;
+            }
+            if (cancellationToken.IsCancellationRequested) Stop();
+        }
 
         void OnLine(object sender, DataReceivedEventArgs e)
         {
@@ -85,6 +116,13 @@ public static class ShellCommand
             // It ended by itself.
         }
     }
+
+    /// <summary>The user's shell outside the sandbox. --watch-bus: a crash of the app stops the shell as well.</summary>
+    internal static ProcessStartInfo OutsideShell(string line, string folder) =>
+        Flatpak.Outside(
+            folder,
+            ["sh", "-c", "echo $$; exec \"${SHELL:-/bin/sh}\" -c \"$1\"", "sh", line],
+            "--watch-bus", "--env=TERM=dumb", "--env=NO_COLOR=1");
 
     private static ProcessStartInfo Shell(string line)
     {

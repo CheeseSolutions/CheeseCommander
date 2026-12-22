@@ -48,7 +48,7 @@ Archives as folders come next.
 |---|---|---|
 | Windows | Setup.exe (per user, no admin) | Portable zip. winget: not yet |
 | macOS | .dmg | .pkg, zip. Homebrew: not yet |
-| Linux | AppImage | [apt/dnf repo](https://cheesesolutions.github.io/packages/) (`cheesecommander`), .deb, .rpm, tar.gz. Flatpak and AUR: not yet |
+| Linux | [Flatpak](https://cheesesolutions.github.io/flatpak/io.github.CheeseSolutions.CheeseCommander.flatpakref) (`io.github.CheeseSolutions.CheeseCommander`) or AppImage | [apt/dnf repo](https://cheesesolutions.github.io/packages/) (`cheesecommander`), .deb, .rpm, tar.gz. AUR: not yet |
 
 Nightly builds: the pre-releases on the [releases page](https://github.com/CheeseSolutions/CheeseCommander/releases); a nightly install updates to newer nightlies.
 <!-- /cheese:install -->

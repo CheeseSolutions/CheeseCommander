@@ -15,7 +15,8 @@ internal sealed class LinuxTrash(string homeTrash) : ITrash
     {
         get
         {
-            var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+            // In a Flatpak, XDG_DATA_HOME is a folder of the app's own, with a trash nobody would look in.
+            var data = Environment.GetEnvironmentVariable(Flatpak.Inside ? "HOST_XDG_DATA_HOME" : "XDG_DATA_HOME");
             return Path.IsPathRooted(data)
                 ? Path.Join(data, "Trash")
                 : Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "Trash");
@@ -24,6 +25,7 @@ internal sealed class LinuxTrash(string homeTrash) : ITrash
 
     public void Put(string path)
     {
+        if (Flatpak.Inside) path = Flatpak.UsualPath(path);
         if (TryPut(path, homeTrash, path)) return;
 
         var top = TopFolder(path);

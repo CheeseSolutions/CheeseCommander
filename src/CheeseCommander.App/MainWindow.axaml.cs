@@ -5,6 +5,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CheeseCommander.App.Commands;
 using CheeseCommander.App.Controls;
+using CheeseCommander.Core.Native;
 using CheeseSolutions.Avalonia;
 
 namespace CheeseCommander.App;
@@ -32,7 +33,8 @@ public sealed partial class MainWindow : Window
     {
         DataContext = viewModel;
         viewModel.OpenUrl = url => Launcher.LaunchUriAsync(new Uri(url));
-        viewModel.OpenFile = path => Launcher.LaunchFileInfoAsync(new FileInfo(path));
+        // A Flatpak's own launcher may ask which app to use, and cannot hand over every file.
+        viewModel.OpenFile = path => Flatpak.Inside ? Flatpak.OpenAsync(path) : Launcher.LaunchFileInfoAsync(new FileInfo(path));
         MenuButton.Flyout = CommandMenu.All(viewModel.Keymap, viewModel.Run);
         WorkspaceView.RowMenu = CommandMenu.ForRows(viewModel.Keymap, viewModel.Run);
         WorkspaceView.Places = viewModel.Places;

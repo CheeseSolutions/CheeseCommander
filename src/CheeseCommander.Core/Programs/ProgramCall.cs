@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using CheeseCommander.Core.Native;
 
 namespace CheeseCommander.Core.Programs;
 
@@ -40,9 +41,13 @@ public sealed record ProgramCall(string Program, IReadOnlyList<string> Arguments
     /// <exception cref="IOException">It does not exist or cannot be started.</exception>
     public void Start(string folder, params IEnumerable<string> moreArguments)
     {
+        // Outside a sandbox a missing program would only show in an exit code, later.
+        if (Flatpak.Inside && Flatpak.Installed(Flatpak.OutsidePath(Program)).Count == 0) throw new IOException($"'{Program}' could not be started: it was not found.");
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(Program, [.. Arguments, .. moreArguments]) { WorkingDirectory = folder });
+            using var process = Process.Start(Flatpak.Inside
+                ? Flatpak.Outside(folder, [Flatpak.OutsidePath(Program), .. Arguments, .. moreArguments.Select(Flatpak.OutsidePath)])
+                : new ProcessStartInfo(Program, [.. Arguments, .. moreArguments]) { WorkingDirectory = folder });
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {

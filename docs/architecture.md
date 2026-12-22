@@ -28,8 +28,8 @@ CheeseCommander.App ──► CheeseCommander.Core
     a line in the user's shell and captures its output; `Terminals` finds a terminal app; `Programs` says which files
     Enter runs itself.
   - `Places`: `Drives` lists the disks a person would look for, and does not wait for a network drive that is gone.
-  - `Native`: the P/Invokes: rename without the silent copy, cloning, `CopyFileEx`, and the three systems' trash
-    (`ITrash`, which never deletes for good).
+  - `Native`: the P/Invokes: rename without the silent copy, cloning, `CopyFileEx`, the three systems' trash
+    (`ITrash`, which never deletes for good), and `Flatpak`.
 - **CheeseCommander.App**: `Program` runs the updater's startup hooks, then `AppMain` composes the app from the CheeseHub
   runtime packages: `AppPaths` (folders), `AppLog` (rolling log), `JsonSettingsStore<Settings>` (settings),
   `UpdateFlow` (updates); then Avalonia starts `App` (CheeseTheme: the suite palette and accent) and `MainWindow`
@@ -56,8 +56,15 @@ CheeseCommander.App ──► CheeseCommander.Core
     user types.
 
 ## Deviations from the suite
-- **No Flatpak** (CheeseHub R28, SHOULD): its sandbox hides parts of the host's files and stops the app from starting
-  other programs directly, which is most of a file manager's work. Linux gets the AppImage, deb, rpm and AUR packages.
+- **The Flatpak is not a sandbox in effect.** A file manager works on all files and starts other programs, so it may reach
+  the user's files and run programs on the system (`packaging/flatpak/`). `Native/Flatpak` holds what differs inside:
+  - Programs, the editor, the terminal, the command line and files opened with Enter go through `flatpak-spawn --host`. A
+    cancelled command is stopped by its process group on the system; killing `flatpak-spawn` would leave it running.
+  - The trash is the desktop's, not the one in the app's own `XDG_DATA_HOME`.
+  - `/`, `/usr` and `/etc` are the sandbox's own. "File system" in the places menu opens the real ones, below
+    `/run/host/root` (Flatpak 1.18 and later; older versions have only `/run/host/usr` and `/run/host/etc`).
+  - To run the core tests inside an installed Flatpak: `flatpak run --env=DOTNET_ROOT=<sdk> --command=<sdk>/dotnet
+    io.github.CheeseSolutions.CheeseCommander <CheeseCommander.Core.Tests.dll>`.
 - **Language data** (the SDK sets `InvariantGlobalization`): file names are sorted the way the user's language does, so
   the app needs ICU. Windows and macOS have it; on Linux the packages depend on `libicu`, and the AppImage needs it
   installed. Text the app writes itself (sizes, dates) stays culture-free.

@@ -1,3 +1,5 @@
+using CheeseCommander.Core.Native;
+
 namespace CheeseCommander.Core.Programs;
 
 /// <summary>Finds a terminal app.</summary>
@@ -8,7 +10,12 @@ public static class Terminals
         ["xdg-terminal-exec", "ptyxis", "gnome-terminal", "konsole", "xfce4-terminal", "kitty", "alacritty", "foot", "xterm"];
 
     /// <returns>How to open a terminal in a folder; null when none is found.</returns>
-    public static ProgramCall? Find(string folder) => Find(folder, name => FindInPath(name));
+    public static ProgramCall? Find(string folder)
+    {
+        if (!Flatpak.Inside) return Find(folder, FindInPath);
+        var installed = Flatpak.Installed(Linux);
+        return Find(Flatpak.OutsidePath(folder), name => installed.Contains(name) ? name : null);
+    }
 
     internal static ProgramCall? Find(string folder, Func<string, string?> find)
     {
