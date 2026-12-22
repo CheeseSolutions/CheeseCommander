@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file. The format is b
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It is generated from `changes/unreleased/` at each
 release (`dotnet cheese changes release`).
 
+## [0.2.0] - 2026-12-22
+
+### Added
+- A Flatpak for Linux. Programs, the editor, the terminal and the command line run on your system, and the trash is your desktop's
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
