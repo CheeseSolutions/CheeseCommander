@@ -7,6 +7,7 @@
 
   <!-- cheese:badges -->
   [![CI](https://img.shields.io/github/actions/workflow/status/CheeseSolutions/CheeseCommander/ci.yml?branch=main&label=CI)](https://github.com/CheeseSolutions/CheeseCommander/actions/workflows/ci.yml)
+  [![Latest release](https://img.shields.io/github/v/release/CheeseSolutions/CheeseCommander?label=release)](https://github.com/CheeseSolutions/CheeseCommander/releases/latest)
   [![Nightly](https://img.shields.io/github/v/release/CheeseSolutions/CheeseCommander?include_prereleases&label=nightly)](https://github.com/CheeseSolutions/CheeseCommander/releases)
   [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
   ![Platforms: Linux | Windows | macOS](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)
@@ -41,7 +42,13 @@ Archives as folders come next.
 
 ## Install
 <!-- cheese:install -->
-Not yet: there are no releases. Build from source (see [Development](#development)).
+**[Download the latest release](https://github.com/CheeseSolutions/CheeseCommander/releases/latest)**
+
+| OS | Recommended | Also available |
+|---|---|---|
+| Windows | Setup.exe (per user, no admin) | Portable zip. winget: not yet |
+| macOS | .dmg | .pkg, zip. Homebrew: not yet |
+| Linux | AppImage | [apt/dnf repo](https://cheesesolutions.github.io/packages/) (`cheesecommander`), .deb, .rpm, tar.gz. Flatpak and AUR: not yet |
 
 Nightly builds: the pre-releases on the [releases page](https://github.com/CheeseSolutions/CheeseCommander/releases); a nightly install updates to newer nightlies.
 <!-- /cheese:install -->
