@@ -1,9 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
-using CheeseCommander.App.Operations;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
 using CheeseCommander.Core.Workspaces;
@@ -25,6 +25,7 @@ public sealed partial class PaneView : UserControl
     private DiskSpace? _space;
     private (FolderTab Tab, Point Start)? _pressed;
     private (PaneView View, Side? Side)? _drop;
+    private StandardCursorType? _cursor;
 
     /// <summary>For the previewer.</summary>
     public PaneView()
@@ -43,17 +44,14 @@ public sealed partial class PaneView : UserControl
         SplitRightItem.Click += (_, _) => _workspace.Split(Pane, down: false);
         SplitDownItem.Click += (_, _) => _workspace.Split(Pane, down: true);
         ClosePaneItem.Click += (_, _) => _workspace.Close(Pane);
-        PathBox.KeyDown += OnPathKeyDown;
-        PathBox.LostFocus += (_, _) => ShowPath();
+        InitializePath();
+        // On the way down: anywhere in the pane, whatever is under the pointer.
+        AddHandler(PointerPressedEvent, OnSideButtonPressed, RoutingStrategies.Tunnel);
         GotFocus += (_, _) => _workspace.Activate(Pane);
         Files.Opened += entry => FileOpened?.Invoke(this, entry);
         Files.SizeRequested += folder => _ = Pane.Current.Browser.MeasureAsync([folder]);
         Files.ContextFlyout = rowMenu;
-        Files.DragStarted += OnDragStarted;
-        DragDrop.SetAllowDrop(Files, true);
-        DragDrop.AddDragOverHandler(Files, OnFilesDraggedOver);
-        DragDrop.AddDragLeaveHandler(Files, (_, _) => Files.DropRow = null);
-        DragDrop.AddDropHandler(Files, OnFilesDropped);
+        InitializeFileDrag();
         FilterBox.TextChanged += (_, _) => OnFilterTyped();
         FilterBox.KeyDown += OnFilterKeyDown;
         ClearFilterButton.Click += (_, _) => ClearFilter();
@@ -71,12 +69,6 @@ public sealed partial class PaneView : UserControl
     internal Pane Pane { get; } = null!;
 
     internal void FocusList() => Files.Focus();
-
-    internal void EditPath()
-    {
-        PathBox.Focus();
-        PathBox.SelectAll();
-    }
 
     internal async Task OpenPlacesAsync()
     {
@@ -135,6 +127,7 @@ public sealed partial class PaneView : UserControl
         tab.Browser.View.Changed += ShowSummary;
         Files.View = tab.Browser.View;
         _space = null;
+        EndPathEdit();
         ShowPath();
         ShowSummary();
         _ = tab.EnsureOpenAsync();
@@ -149,53 +142,17 @@ public sealed partial class PaneView : UserControl
         _ = ShowSpaceAsync();
     }
 
-    private void ShowPath() => PathBox.Text = _shown?.Folder.ToString();
-
-    private async void OnDragStarted(PointerPressedEventArgs pressed, IReadOnlyList<FileEntry> entries)
+    /// <summary>The mouse's back and forward buttons, for the pane they are pressed over.</summary>
+    private void OnSideButtonPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (Pane.Current.Browser.Folder is not { Container: null } folder || TopLevel.GetTopLevel(this) is not { } window) return;
-        var (data, count) = await FileTransfer.CreateAsync(window, [.. entries.Select(e => folder.Child(e.Name).Path)]);
-        // Whoever takes the files copies or moves them; there is nothing left to do here.
-        if (count > 0) await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy | DragDropEffects.Move);
-    }
-
-    private void OnFilesDraggedOver(object? sender, DragEventArgs e)
-    {
-        var target = DropTarget(e);
-        e.DragEffects = target is null ? DragDropEffects.None : Moves(e) ? DragDropEffects.Move : DragDropEffects.Copy;
-        // Null is no place at all; -1 is the folder that is shown.
-        Files.DropRow = target?.Row;
+        var button = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+        if (button is not (PointerUpdateKind.XButton1Pressed or PointerUpdateKind.XButton2Pressed)) return;
         e.Handled = true;
-    }
-
-    private void OnFilesDropped(object? sender, DragEventArgs e)
-    {
-        Files.DropRow = null;
-        e.Handled = true;
-        if (DropTarget(e) is not { } target) return;
-        Dropped?.Invoke(FileTransfer.LocalPaths(e.DataTransfer.TryGetFiles()), target.Folder, Moves(e));
-    }
-
-    /// <summary>Copying is the default, as it can be undone more easily; Shift moves.</summary>
-    private static bool Moves(DragEventArgs e) =>
-        e.DragEffects.HasFlag(DragDropEffects.Move) && (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || !e.DragEffects.HasFlag(DragDropEffects.Copy));
-
-    /// <summary>The folder under the pointer, or the one the list shows; null when the files are there already.</summary>
-    private (EntryPath Folder, int Row)? DropTarget(DragEventArgs e)
-    {
-        if (!e.DataTransfer.Contains(DataFormat.File) || Pane.Current.Browser.Folder is not { Container: null } shown) return null;
-        var row = Files.RowAt(e.GetPosition(Files));
-        var folder = shown;
-        if (row >= 0 && Files.View!.Rows[row] is { IsFolder: true } entry)
-        {
-            folder = entry == FolderView.Up ? shown.Parent! : shown.Child(entry.Name);
-        }
-        else
-        {
-            row = -1;
-        }
-        var paths = FileTransfer.LocalPaths(e.DataTransfer.TryGetFiles()).Select(EntryPath.Local).ToList();
-        return paths.Count == 0 || paths.Exists(p => p.Equals(folder)) || paths.TrueForAll(p => folder.Equals(p.Parent)) ? null : (folder, row);
+        // Not under a drag, which would lose its place.
+        if (_fileDrag is not null || _pressed is not null) return;
+        FocusList();
+        var browser = Pane.Current.Browser;
+        _ = button == PointerUpdateKind.XButton1Pressed ? browser.BackAsync() : browser.ForwardAsync();
     }
 
     private void OnFilterTyped()
@@ -262,39 +219,6 @@ public sealed partial class PaneView : UserControl
         if (tab != _shown) return;
         _space = space;
         ShowSummary();
-    }
-
-    private void OnPathKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape)
-        {
-            ShowPath();
-            FocusList();
-        }
-        else if (e.Key == Key.Enter)
-        {
-            _ = GoToAsync(PathBox.Text ?? "");
-        }
-        else
-        {
-            return;
-        }
-        e.Handled = true;
-    }
-
-    private async Task GoToAsync(string text)
-    {
-        var browser = Pane.Current.Browser;
-        if (PathInput.Resolve(text, Pane.Current.Folder) is not { } path)
-        {
-            ShowPath();
-            return;
-        }
-        // A file's path leads to the file in its folder.
-        var opened = path.Container is null && File.Exists(path.Path) && path.Parent is { } parent
-            ? await browser.OpenAsync(parent, path.Name)
-            : await browser.OpenAsync(path);
-        if (opened) FocusList();
     }
 
     private void BuildTabs()
@@ -364,7 +288,7 @@ public sealed partial class PaneView : UserControl
         var position = e.GetPosition(null);
         if (_drop is null && Point.Distance(position, pressed.Start) < DragDistance) return;
         SetDrop(DropAt(position));
-        Cursor = new Cursor(_drop is null ? StandardCursorType.No : StandardCursorType.DragMove);
+        ShowCursor(_drop is null ? StandardCursorType.No : StandardCursorType.DragMove);
     }
 
     private void OnTabReleased(PointerReleasedEventArgs e)
@@ -383,12 +307,20 @@ public sealed partial class PaneView : UserControl
         }
     }
 
+    /// <summary>For the whole pane: a drag keeps the pointer in the one it came from.</summary>
+    private void ShowCursor(StandardCursorType? type)
+    {
+        if (type == _cursor) return;
+        _cursor = type;
+        Cursor = type is { } shown ? new Cursor(shown) : null;
+    }
+
     private void EndDrag()
     {
         if (_pressed is null) return;
         _pressed = null;
         SetDrop(null);
-        Cursor = null;
+        ShowCursor(null);
         BuildTabs();
     }
 
