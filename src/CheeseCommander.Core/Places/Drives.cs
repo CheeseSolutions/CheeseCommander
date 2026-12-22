@@ -1,4 +1,5 @@
 using CheeseCommander.Core.Files;
+using CheeseCommander.Core.Native;
 
 namespace CheeseCommander.Core.Places;
 
@@ -14,6 +15,8 @@ public static class Drives
     {
         var drives = await Task.Run(DriveInfo.GetDrives);
         var listed = drives.Where(d => OperatingSystem.IsWindows() || IsOfInterest(d.Name)).DistinctBy(d => d.Name);
+        // A Flatpak's /home is always a mount, also when it is only a folder of the system's disk.
+        if (Flatpak.Inside && Unix.Device("/home") == Unix.Device(Flatpak.SystemDisk)) listed = listed.Where(d => d.Name != "/home");
         return [.. (await Task.WhenAll(listed.Select(ReadAsync))).OfType<Drive>().OrderBy(d => d.Root.Path, StringComparer.Ordinal)];
     }
 
@@ -23,7 +26,8 @@ public static class Drives
 
     private static async Task<Drive?> ReadAsync(DriveInfo info)
     {
-        var root = EntryPath.Local(info.Name);
+        var root = EntryPath.Local(info.Name == "/" ? Flatpak.Root : info.Name);
+        if (info.Name == "/") info = new DriveInfo(Flatpak.SystemDisk);
         try
         {
             return await Task.Run(() => Read(info, root)).WaitAsync(Patience);
@@ -50,7 +54,7 @@ public static class Drives
     }
 
     private static string NameOf(EntryPath root, string? label) =>
-        root.Path == "/" ? "File system"
+        root.Path == Flatpak.Root && !OperatingSystem.IsWindows() ? "File system"
         : OperatingSystem.IsWindows() ? (string.IsNullOrEmpty(label) ? root.Path : $"{root.Path} {label}")
         : root.Path == "/home" ? root.Path
         : root.Name;

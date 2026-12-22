@@ -43,6 +43,18 @@ public sealed class ShellCommandTests : IDisposable
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15));
     }
 
+    [Fact]
+    public async Task Cancelling_stops_what_the_command_started()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var file = Path.Combine(_root, "late");
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ShellCommand.RunAsync("(sleep 2; touch late) & sleep 30; true", _root, _ => { }, cancel.Token));
+        await Task.Delay(TimeSpan.FromSeconds(2.5), TestContext.Current.CancellationToken);
+        Assert.False(File.Exists(file));
+    }
+
     [Theory]
     [InlineData("konsole", "konsole")]
     [InlineData("xterm|gnome-terminal", "gnome-terminal --working-directory=/x y")]

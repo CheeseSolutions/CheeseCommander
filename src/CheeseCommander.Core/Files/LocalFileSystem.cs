@@ -60,7 +60,7 @@ public sealed class LocalFileSystem : IFileSystem
         {
             try
             {
-                var drive = new DriveInfo(path);
+                var drive = new DriveInfo(path is "/" or "/run/host/root" ? Flatpak.SystemDisk : path);
                 return new DiskSpace(drive.AvailableFreeSpace, drive.TotalSize);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
