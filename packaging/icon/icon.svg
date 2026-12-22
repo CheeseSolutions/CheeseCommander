@@ -1,12 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Traced from the artist's raster original (CheeseHub branding/sources/cheesecommander.png), its curves redrawn as
+       plain arcs. The five colour roles are shared by the suite's icons. -->
   <style>
-    .rind { fill: #f59e0b; }
-    .top { fill: #f7d774; }
-    .hole { fill: #c9952a; }
+    .body { fill: #fccc41; }
+    .rim { fill: #e88a01; }
+    .shadow { fill: #bd6b01; }
+    .hole { fill: #f69d04; }
+    .highlight { fill: #f9e5ba; }
   </style>
-  <path class="rind" d="M200,700L824,700L824,520L200,380Z"/>
-  <path class="top" d="M200,380L824,520L700,340Z"/>
-  <path class="hole" d="M336,560a44,44 0 1,0 88,0a44,44 0 1,0 -88,0z"/>
-  <path class="hole" d="M590,620a30,30 0 1,0 60,0a30,30 0 1,0 -60,0z"/>
-  <path class="hole" d="M682,580a18,18 0 1,0 36,0a18,18 0 1,0 -36,0z"/>
+  <path class="rim" d="M0 219C0 136 63 73 146 73H332C403 73 431 126 438 141.5L452 174C463 200 483 196 500 196H907C981 196 1024 239 1024 313V834C1024 908 981 951 907 951H117C43 951 0 908 0 834V698C0 684 14 688 25 678.6A81.4 81.4 0 0 0 25 530.6C14 521 0 527 0 511Z"/>
+  <path class="body" d="M35 221C35 161 88 108 148 108H330C380 108 392 130 401 149L418 187C429 212 440 228 472 228H907C957 228 990 261 990 311V838C990 888 957 921 907 921H118C68 921 35 888 35 838V699.7A109.5 109.5 0 0 0 35 494.3Z"/>
+  <path class="highlight" d="M81.2 527A103.2 103.2 0 0 1 35 714.5V699.7A109.5 109.5 0 0 0 81.2 527Z"/>
+  <path class="highlight" d="M138 279A58.5 60.3 0 1 0 255 279A58.5 60.3 0 1 0 138 279Z"/>
+  <path class="shadow" d="M152.8 319.2A58.5 60.3 0 0 1 239.3 237.8Z"/>
+  <path class="hole" d="M152.8 319.2A63.3 63.3 0 0 1 239.3 237.8A63.3 63.3 0 0 1 152.8 319.2Z"/>
+  <path class="highlight" d="M632.7 410.9A106.6 109.4 0 1 0 845.9 410.9A106.6 109.4 0 1 0 632.7 410.9Z"/>
+  <path class="shadow" d="M658.9 482.8A106.6 109.4 0 0 1 816.1 334.9Z"/>
+  <path class="hole" d="M658.9 482.8A113.5 113.5 0 0 1 816.1 334.9A113.5 113.5 0 0 1 658.9 482.8Z"/>
+  <path class="highlight" d="M163.3 733.9A94.6 97.3 0 1 0 352.5 733.9A94.6 97.3 0 1 0 163.3 733.9Z"/>
+  <path class="shadow" d="M186.9 798.2A94.6 97.3 0 0 1 326.5 666.8Z"/>
+  <path class="hole" d="M186.9 798.2A100.1 100.1 0 0 1 326.5 666.8A100.1 100.1 0 0 1 186.9 798.2Z"/>
+  <path class="highlight" d="M742.4 779.1A58 59.5 0 1 0 858.4 779.1A58 59.5 0 1 0 742.4 779.1Z"/>
+  <path class="shadow" d="M756.9 818.5A58 59.5 0 0 1 842.4 738Z"/>
+  <path class="hole" d="M756.9 818.5A62.1 62.1 0 0 1 842.4 738A62.1 62.1 0 0 1 756.9 818.5Z"/>
 </svg>
