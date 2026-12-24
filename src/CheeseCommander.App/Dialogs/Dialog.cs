@@ -28,6 +28,9 @@ internal sealed class Dialog : INotifyPropertyChanged
     /// <summary>What is wrong with the input; null when nothing is. A button that checks waits until then.</summary>
     public Func<string, string?>? Check { get; init; }
 
+    /// <summary>The properties of files, in place of an input.</summary>
+    public PropertiesViewModel? Properties { get; init; }
+
     public string? CheckBoxText { get; init; }
 
     public bool IsChecked { get; set; }

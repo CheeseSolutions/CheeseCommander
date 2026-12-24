@@ -26,6 +26,46 @@ public sealed class CommandTests : IDisposable
     private FolderView View => _app.ViewModel.Workspace.Active.Current.Browser.View;
 
     [AvaloniaFact]
+    public async Task Alt_enter_shows_and_changes_the_permissions()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        const UnixFileMode Mine = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        File.WriteAllText(_app.In("dir/b.txt"), "12345");
+        File.SetUnixFileMode(_app.In("dir/a.txt"), Mine);
+        File.SetUnixFileMode(_app.In("dir/b.txt"), Mine | UnixFileMode.GroupRead);
+        await _app.OpenAsync("dir");
+        View.MarkAll();
+        _app.Press(PhysicalKey.Enter, RawInputModifiers.Alt);
+        await TestWindow.UntilAsync(() => _app.Dialog is { Properties: not null });
+
+        var properties = _app.Dialog.Properties!;
+        Assert.Contains(properties.Rows, r => r is { Name: "Size", Value: "5 B (5 bytes)" });
+        Assert.Contains(properties.Rows, r => r.Name == "Owner" && r.Value.StartsWith(Environment.UserName, StringComparison.Ordinal));
+        Assert.Equal([true, true, false, null, false, false, false, false, false], properties.Boxes.Select(b => b.Value));
+        // Only this one is touched: the group's permission stays different.
+        properties.Boxes[2].Value = true;
+        _app.Press(PhysicalKey.Enter);
+        await TestWindow.UntilAsync(() => _app.ViewModel.Status == "Changed the permissions of 2 items");
+        Assert.Equal(Mine | UnixFileMode.UserExecute, File.GetUnixFileMode(_app.In("dir/a.txt")));
+        Assert.Equal(Mine | UnixFileMode.UserExecute | UnixFileMode.GroupRead, File.GetUnixFileMode(_app.In("dir/b.txt")));
+    }
+
+    [AvaloniaFact]
+    public async Task The_size_of_a_folder_is_counted_while_its_properties_are_open()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        File.WriteAllText(_app.In("dir/a.txt"), new string('x', 1500));
+        await _app.OpenAsync("", "dir");
+        _app.Press(PhysicalKey.Enter, RawInputModifiers.Alt);
+        await TestWindow.UntilAsync(() => _app.Dialog is { Properties: not null });
+        await TestWindow.UntilAsync(() => _app.Dialog.Properties!.Rows.Any(r => r.Value.Contains("(1,500 bytes)", StringComparison.Ordinal)));
+        Assert.True(_app.Dialog.Properties!.CanChangeBelow);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        _app.Press(PhysicalKey.Escape);
+        Assert.Null(_app.ViewModel.Dialogs.Current);
+    }
+
+    [AvaloniaFact]
     public async Task Open_with_offers_apps_and_another_program()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Windows and macOS ask themselves.");

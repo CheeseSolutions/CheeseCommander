@@ -29,6 +29,7 @@ keys and the speed, adds tabs and as many panes as you like, and is the same app
 - **Archives as folders:** Enter opens zip, tar, tar.gz and tar.zst files, also inside each other. View files in them, search
   them, and copy or drag out what you need. Alt+F5 packs files into a new one.
 - **Open with** any installed app (Ctrl+Shift+Enter), or in its default app with Enter.
+- **Properties and permissions** (Alt+Enter), also for many files at once and for everything in a folder.
 - **Search** by name and by the text in files (Ctrl+F), and a quick filter for the current folder (Ctrl+S).
 - **Viewer** for text, hex and images. A file of many gigabytes opens as fast as a small one.
 - **Command line** in the current folder (Ctrl+E), or a terminal there (F9).
