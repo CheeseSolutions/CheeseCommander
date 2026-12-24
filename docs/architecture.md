@@ -14,7 +14,8 @@ CheeseCommander.App ──► CheeseCommander.Core
     uses it, so it does not keep a disk from being unmounted. A compressed tar has no table of contents: it is unpacked
     once to a private temporary file in the cache folder, which has no name on Linux and macOS (Windows deletes it with
     its handle), so a crash leaves nothing. Names in archives are not trusted: `ArchiveNode` drops `/` and `..`.
-  - `Operations`: `FileOperations` runs copies, moves and deletes one after another on its own thread; renames in place
+    `ArchiveWriter` makes new archives; existing ones are not changed.
+  - `Operations`: `FileOperations` runs copies, moves, deletes and packing one after another on its own thread; renames in place
     and the trash do not wait for them. An `OperationRunner` first reads the source tree, then works through it, and
     asks about conflicts and errors through `IOperationPrompts`. Files are written under a temporary name
     (`.*.cheesecommander-part`) and renamed when complete. Copies out of an archive make its links last, so a link

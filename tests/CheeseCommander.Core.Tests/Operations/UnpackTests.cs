@@ -95,11 +95,81 @@ public sealed class UnpackTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(In("to")));
     }
 
+    [Theory]
+    [InlineData("new.zip")]
+    [InlineData("new.tar")]
+    [InlineData("new.tar.gz")]
+    [InlineData("new.tzst")]
+    public async Task What_is_packed_comes_out_the_same(string name)
+    {
+        var date = new DateTime(2020, 1, 2, 3, 4, 6, DateTimeKind.Utc);
+        Directory.CreateDirectory(In("from/dir/empty"));
+        File.WriteAllText(In("from/dir/árvíz.txt"), "text");
+        File.SetLastWriteTimeUtc(In("from/dir/árvíz.txt"), date);
+        File.WriteAllText(In("from/none"), "");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.CreateSymbolicLink(In("from/dir/link"), "árvíz.txt");
+            File.SetUnixFileMode(In("from/dir/árvíz.txt"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+
+        var packing = await RunAsync(OperationRequest.Pack([At("from/dir"), At("from/none")], At("made/here"), name));
+        Assert.True(packing.Progress is { Bytes: 4, TotalBytes: 4 } progress && progress.Items == progress.TotalItems);
+        var archive = EntryPath.RootOf(At("made/here").Child(name));
+        await RunAsync(OperationRequest.Copy([archive.Child("dir"), archive.Child("none")], At("to")));
+
+        Assert.Equal("text", File.ReadAllText(In("to/dir/árvíz.txt")));
+        Assert.Equal(date, File.GetLastWriteTimeUtc(In("to/dir/árvíz.txt")));
+        Assert.True(Directory.Exists(In("to/dir/empty")));
+        Assert.Equal(0, new FileInfo(In("to/none")).Length);
+        Assert.Single(Directory.GetFileSystemEntries(In("made/here")));
+        if (OperatingSystem.IsWindows()) return;
+        Assert.Equal("árvíz.txt", new FileInfo(In("to/dir/link")).LinkTarget);
+        Assert.True(File.GetUnixFileMode(In("to/dir/árvíz.txt")).HasFlag(UnixFileMode.UserExecute));
+    }
+
+    [Fact]
+    public async Task An_archive_can_be_replaced_by_one_of_the_folder_it_is_in()
+    {
+        File.WriteAllText(In("to/file"), "new");
+        File.WriteAllText(In("to/a.zip"), "old");
+        _prompts.ConflictAnswers.Enqueue(new ConflictAnswer(ConflictChoice.Overwrite));
+        await RunAsync(OperationRequest.Pack([At("to")], At("to"), "a.zip"));
+
+        using var zip = ZipFile.OpenRead(In("to/a.zip"));
+        Assert.Equal(["to/", "to/file"], zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Files_go_from_one_archive_into_another()
+    {
+        PackZip("a.zip", "content");
+        await RunAsync(OperationRequest.Pack([Archive("a.zip").Child("file")], At("to"), "b.tar"));
+        await RunAsync(OperationRequest.Copy([EntryPath.RootOf(At("to/b.tar")).Child("file")], At("to")));
+        Assert.Equal("content", File.ReadAllText(In("to/file")));
+    }
+
+    [Fact]
+    public async Task A_file_that_cannot_be_read_is_left_out()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "Needs a file that is closed to the user.");
+        Directory.CreateDirectory(In("from"));
+        File.WriteAllText(In("from/open"), "x");
+        File.WriteAllText(In("from/closed"), "x");
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(In("from/closed"), UnixFileMode.None);
+        _prompts.ErrorAnswers.Enqueue(() => new ErrorAnswer(ErrorChoice.Skip));
+        await RunAsync(OperationRequest.Pack([At("from")], At("to"), "a.zip"));
+
+        using var zip = ZipFile.OpenRead(In("to/a.zip"));
+        Assert.Equal(["from/", "from/open"], zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void Archives_are_only_copied_from()
     {
         var inside = Archive("a.zip");
         Assert.Throws<ArgumentException>(() => OperationRequest.Copy([At("x")], inside));
+        Assert.Throws<ArgumentException>(() => OperationRequest.Pack([At("x")], At("to"), "a.txt"));
         Assert.Throws<ArgumentException>(() => OperationRequest.Move([inside.Child("x")], At("to")));
         Assert.Throws<ArgumentException>(() => OperationRequest.Trash([inside.Child("x")]));
         Assert.Null(TargetInput.Read(inside.ToString(), [inside.Child("x")], inside, move: false));
