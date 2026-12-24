@@ -22,6 +22,12 @@ public sealed record FileEntry
 
     public DateTimeOffset Modified { get; init; }
 
+    /// <summary>In archives, where a link leads, as it is written there.</summary>
+    public string? LinkTarget { get; init; }
+
+    /// <summary>In archives that were made on Unix, the permissions.</summary>
+    public UnixFileMode? Mode { get; init; }
+
     /// <summary>Without the dot; empty for folders and for names such as <c>.bashrc</c>.</summary>
     public string Extension
     {

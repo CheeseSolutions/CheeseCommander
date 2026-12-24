@@ -352,7 +352,7 @@ public sealed class FileOperationsTests : IDisposable
 
     /// <summary>Another disk is one where only renames within a folder work.</summary>
     private FileOperations Create(bool otherDisk) => new(_prompts, _trash, (source, target, replace) =>
-        (!otherDisk || Path.GetDirectoryName(source) == Path.GetDirectoryName(target)) && Rename.TryRename(source, target, replace));
+        (!otherDisk || Path.GetDirectoryName(source) == Path.GetDirectoryName(target)) && Rename.TryRename(source, target, replace), new LocalFileSystem());
 
     private string In(string path) => Path.Combine(_root, path.Replace('/', Path.DirectorySeparatorChar));
 

@@ -1,3 +1,4 @@
+using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Native;
 
 namespace CheeseCommander.Core.Operations;
@@ -11,21 +12,24 @@ public sealed class FileOperations : IDisposable
     private readonly IOperationPrompts _prompts;
     private readonly ITrash _trash;
     private readonly RenameEntry _rename;
+    private readonly IFileSystem _files;
     private readonly Lock _lock = new();
     private readonly List<Operation> _operations = [];
     private bool _working;
     private bool _disposed;
 
-    public FileOperations(IOperationPrompts prompts)
-        : this(prompts, SystemTrash.Create(), Rename.TryRename)
+    /// <param name="files">Reads the sources that are in archives.</param>
+    public FileOperations(IOperationPrompts prompts, IFileSystem files)
+        : this(prompts, SystemTrash.Create(), Rename.TryRename, files)
     {
     }
 
-    internal FileOperations(IOperationPrompts prompts, ITrash trash, RenameEntry rename)
+    internal FileOperations(IOperationPrompts prompts, ITrash trash, RenameEntry rename, IFileSystem files)
     {
         _prompts = prompts;
         _trash = trash;
         _rename = rename;
+        _files = files;
     }
 
     /// <summary>An operation was added or is over; raised on any thread.</summary>
@@ -104,7 +108,7 @@ public sealed class FileOperations : IDisposable
         {
             operation.Checkpoint();
             operation.Start();
-            new OperationRunner(operation, _prompts, _trash, _rename).Run();
+            new OperationRunner(operation, _prompts, _trash, _rename, _files).Run();
             return OperationState.Done;
         }
         catch (OperationCanceledException)

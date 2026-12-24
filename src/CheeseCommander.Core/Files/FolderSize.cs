@@ -11,6 +11,7 @@ public static class FolderSize
     private static async Task<long> WalkAsync(IFileSystem files, EntryPath start, CancellationToken cancellationToken)
     {
         var size = 0L;
+        using var open = files.KeepOpen(start);
         var waiting = new Stack<EntryPath>([start]);
         while (waiting.TryPop(out var folder))
         {

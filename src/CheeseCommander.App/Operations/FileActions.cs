@@ -28,6 +28,7 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     public async Task RenameAsync()
     {
         var tab = workspace.Active.Current;
+        if (IsInArchive(tab.Folder)) return;
         // The one at the cursor, whatever is marked.
         if (tab.Browser.Folder is not { } folder || tab.Browser.View.Current is not { } entry || entry == FolderView.Up) return;
         var stem = entry.IsFolder || entry.Extension.Length == 0 ? entry.Name.Length : entry.Name.Length - entry.Extension.Length - 1;
@@ -40,6 +41,7 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     public async Task NewFolderAsync()
     {
         var tab = workspace.Active.Current;
+        if (IsInArchive(tab.Folder)) return;
         if (tab.Browser.Folder is not { } folder) return;
         var text = tab.Browser.View.Current is { } entry && entry != FolderView.Up ? entry.Name : "";
         string? problem = null;
@@ -66,7 +68,8 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     public async Task NewFileAsync(Func<EntryPath, Task> edit)
     {
         var tab = workspace.Active.Current;
-        if (tab.Browser.Folder is not { Container: null } folder) return;
+        if (IsInArchive(tab.Folder)) return;
+        if (tab.Browser.Folder is not { } folder) return;
         var name = await AskTextAsync("New text file", "Create", "new.txt", text => NameProblem(folder, text) ?? (Path.Exists(folder.Child(text).Path) ? "This name is taken." : null), 3);
         if (name is null) return;
         var file = folder.Child(name);
@@ -91,6 +94,11 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     /// <summary>Puts the files on the clipboard; pasting them later copies them, or moves them when they are cut.</summary>
     public async Task ToClipboardAsync(bool cut)
     {
+        if (workspace.Active.Current.Folder.Container is not null)
+        {
+            notify("Files in archives cannot be put on the clipboard. Copy them out (F5).");
+            return;
+        }
         if (Owner?.Clipboard is not { } clipboard || Selected(workspace.Active.Current) is not { } sources) return;
         var (data, count) = await FileTransfer.CreateAsync(Owner, [.. sources.Select(s => s.Path)], cut);
         if (count == 0)
@@ -106,6 +114,7 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     public async Task PasteAsync()
     {
         var tab = workspace.Active.Current;
+        if (IsInArchive(tab.Folder)) return;
         if (Owner?.Clipboard is not { } clipboard || tab.Browser.Folder is not { } folder) return;
         var (paths, isCut) = await FileTransfer.ReadAsync(clipboard);
         if (paths.Count == 0)
@@ -143,6 +152,14 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
         view.MarkFiles(masks, mark);
     }
 
+    /// <summary>With a notice when it is: there is no changing archives yet.</summary>
+    private bool IsInArchive(EntryPath folder)
+    {
+        if (folder.Container is null) return false;
+        notify("Archives cannot be changed yet, only copied from (F5).");
+        return true;
+    }
+
     private static string? NameProblem(EntryPath folder, string name)
     {
         try
@@ -161,9 +178,11 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     private async Task TransferAsync(bool move)
     {
         var tab = workspace.Active.Current;
-        if (Selected(tab) is not { } sources) return;
+        if ((move && IsInArchive(tab.Folder)) || Selected(tab) is not { } sources) return;
         var folder = tab.Folder;
-        var target = workspace.Target?.Current.Folder ?? folder;
+        var target = workspace.Target?.Current.Folder;
+        if (target is not null && IsInArchive(target)) return;
+        target ??= folder.OnDisk;
         var title = (move ? "Move " : "Copy ") + (sources.Count == 1 ? $"'{sources[0].Name}'" : Count(sources.Count)) + " to";
         var text = await AskTextAsync(
             title,
@@ -177,7 +196,7 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     private async Task DeleteAsync(string title, string action, bool danger, Func<IReadOnlyList<EntryPath>, OperationRequest> request)
     {
         var tab = workspace.Active.Current;
-        if (Selected(tab) is not { } sources) return;
+        if (IsInArchive(tab.Folder) || Selected(tab) is not { } sources) return;
         var confirm = new DialogButton(action, IsDefault: true, IsDanger: danger);
         var names = sources.Take(NamesShown).Select(s => s.Name);
         var answer = await dialogs.AskAsync(new Dialog

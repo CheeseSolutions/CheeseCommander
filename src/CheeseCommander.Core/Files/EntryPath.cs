@@ -27,11 +27,12 @@ public sealed class EntryPath : IEquatable<EntryPath>
     /// <summary>Linux shows its inner state as files there; some are endless.</summary>
     internal bool IsMadeUp => OperatingSystem.IsLinux() && Container is null && Path is ("/proc" or "/sys");
 
-    /// <summary>The last part of the path; the path itself for a disk's root.</summary>
+    /// <summary>The last part of the path; the path itself for a disk's root, and the archive's name for its root.</summary>
     public string Name
     {
         get
         {
+            if (Container is not null && Path == ContainerRoot) return Container.Name;
             var name = Container is null ? System.IO.Path.GetFileName(Path) : Path[(Path.LastIndexOf('/') + 1)..];
             return name.Length > 0 ? name : Path;
         }
@@ -51,6 +52,17 @@ public sealed class EntryPath : IEquatable<EntryPath>
             if (Path == ContainerRoot) return Container.Parent;
             var slash = Path.LastIndexOf('/');
             return new EntryPath(slash == 0 ? ContainerRoot : Path[..slash], Container);
+        }
+    }
+
+    /// <summary>The folder itself on the local disk; for one inside an archive, the folder that has the archive.</summary>
+    public EntryPath OnDisk
+    {
+        get
+        {
+            var path = this;
+            while (path.Container is { } container) path = container.Container is null ? container.Parent! : container;
+            return path;
         }
     }
 

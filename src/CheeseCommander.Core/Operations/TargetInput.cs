@@ -16,7 +16,7 @@ public static class TargetInput
     /// <returns>Null when the text cannot be a path.</returns>
     public static OperationRequest? Read(string text, IReadOnlyList<EntryPath> sources, EntryPath current, bool move)
     {
-        if (PathInput.Resolve(text, current) is not { } path) return null;
+        if (PathInput.Resolve(text, current) is not { Container: null } path) return null;
         text = text.Trim().Trim('"');
         // An existing folder of the same name is what a folder merges with, not a place to put it in.
         var isFolder = sources.Count > 1 || path.Parent is null || Path.EndsInDirectorySeparator(text) || text is "." or ".."

@@ -47,7 +47,12 @@ internal sealed class CommandLineViewModel : INotifyPropertyChanged, IDisposable
     {
         var line = Input.Trim();
         if (line.Length == 0 || IsRunning) return;
-        if (_workspace.Active.Current.Browser.Folder is not { Container: null } folder) return;
+        if (_workspace.Active.Current.Browser.Folder is not { } folder) return;
+        if (folder.Container is not null)
+        {
+            Print("Commands cannot run inside an archive.");
+            return;
+        }
         Input = "";
         _history.Remove(line);
         _history.Add(line);

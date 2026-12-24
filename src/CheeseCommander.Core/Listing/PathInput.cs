@@ -19,11 +19,9 @@ public static class PathInput
         // Windows: "D:" alone means the current folder of that drive, which nobody expects here.
         if (OperatingSystem.IsWindows() && text.Length == 2 && text[1] == ':') text += @"\";
 
-        var folder = current;
-        while (folder.Container is { } container) folder = container.Parent!;
         try
         {
-            return EntryPath.Local(Path.Combine(folder.Path, text));
+            return EntryPath.Local(Path.Combine(current.OnDisk.Path, text));
         }
         catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException)
         {

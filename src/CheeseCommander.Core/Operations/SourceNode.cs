@@ -16,6 +16,9 @@ internal sealed class SourceNode(EntryPath path, FileEntry entry)
     /// <summary>A real folder, which is walked; links to folders are handled as links.</summary>
     public bool IsFolder => Entry is { IsFolder: true, IsLink: false };
 
+    /// <summary>In an archive: its content is not a file on the disk.</summary>
+    public bool IsUnpacked => Path.Container is not null;
+
     public List<SourceNode> Children { get; } = [];
 
     /// <summary>False when a part of the folder could not be read.</summary>

@@ -12,6 +12,7 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
     private readonly Stack<EntryPath> _forward = new();
     private IDisposable? _watch;
     private CancellationTokenSource _measuring = new();
+    private CancellationTokenSource _opening = new();
     private int _request;
     private bool _disposed;
 
@@ -54,12 +55,17 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
     private async Task<bool> OpenAsync(EntryPath folder, string? cursorOn, Action? step)
     {
         var request = ++_request;
+        // The one before is not wanted any more: a large archive takes long.
+        _opening.Cancel();
+        _opening.Dispose();
+        _opening = new CancellationTokenSource();
+        var cancel = _opening.Token;
         IDisposable? watch = null;
         try
         {
             // Before the listing: a change between the two would be missed. Off the UI thread: a slow disk blocks it.
             watch = await Task.Run(() => files.Watch(folder, () => post(() => _ = RefreshAsync(folder))));
-            var entries = await files.ListAsync(folder);
+            var entries = await files.ListAsync(folder, cancel);
             if (request != _request || _disposed) return false;
 
             (watch, _watch) = (_watch, watch);
@@ -79,6 +85,10 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
             Changed?.Invoke();
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             if (request == _request && !_disposed)
@@ -96,7 +106,7 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
 
     /// <summary>Opens the folder above, with the cursor on the one it came from.</summary>
     public Task<bool> UpAsync() =>
-        Folder?.Parent is { } parent ? OpenAsync(parent, (Folder.Path == "/" ? Folder.Container ?? Folder : Folder).Name) : Task.FromResult(false);
+        Folder?.Parent is { } parent ? OpenAsync(parent, Folder.Name) : Task.FromResult(false);
 
     /// <summary>Lists the current folder again. When it is gone, the nearest one above that still exists is opened.</summary>
     public Task RefreshAsync() => Folder is { } folder ? RefreshAsync(folder) : Task.CompletedTask;
@@ -107,6 +117,8 @@ public sealed class FolderBrowser(IFileSystem files, Action<Action> post) : IDis
         _watch?.Dispose();
         _measuring.Cancel();
         _measuring.Dispose();
+        // Not disposed: a folder can still be opened after this, which then does nothing.
+        _opening.Cancel();
     }
 
     /// <summary>Adds up the sizes of folders in this one, one after another. Going to another folder stops it.</summary>
