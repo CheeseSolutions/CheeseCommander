@@ -14,6 +14,7 @@ using CheeseCommander.Core.Archives;
 using CheeseCommander.Core.Commands;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
+using CheeseCommander.Core.Native;
 using CheeseCommander.Core.Operations;
 using CheeseCommander.Core.Programs;
 using CheeseCommander.Core.Search;
@@ -357,6 +358,76 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
             {
                 Notify($"'{file.Name}' could not be opened. An editor can be set in the settings.");
             }
+        }
+        catch (IOException e)
+        {
+            Notify(e.Message);
+        }
+    }
+
+    /// <summary>Asks which app to open the marked files in, or the one at the cursor.</summary>
+    public async Task OpenWithAsync()
+    {
+        if (Workspace.Active.Current.Folder is not { Container: null } folder)
+        {
+            Notify("Other apps cannot read files in archives. Copy them out first (F5).");
+            return;
+        }
+        string[] files = [.. Workspace.Active.Current.Browser.View.Targets.Select(t => folder.Child(t.Name).Path)];
+        if (files.Length == 0)
+        {
+            Notify("Move to a file first.");
+            return;
+        }
+        if (AppChooser.Exists)
+        {
+            await Try(() => AppChooser.OpenAsync(files));
+            return;
+        }
+
+        var (fitting, others) = await DesktopApps.FindAsync(files[0]);
+        var name = files.Length == 1 ? $"'{Path.GetFileName(files[0])}'" : $"{files.Length} files";
+        Palette.Offer(
+            [
+                .. fitting.Select(a => Choice(a, "For this kind of file")),
+                new Command("other", "By its command", "Another program…", [], () => Watch(OpenWithProgramAsync(folder, files))),
+                .. others.Select(a => Choice(a, "Other app")),
+            ],
+            $"Open {name} with: type a part of the app's name");
+        PaletteOpen = true;
+
+        Command Choice(DesktopApp app, string group) => new(app.Name, group, app.Name, [], () => Watch(Try(() =>
+        {
+            app.Open(folder.Path, files);
+            return Task.CompletedTask;
+        })));
+    }
+
+    private async Task OpenWithProgramAsync(EntryPath folder, string[] files)
+    {
+        var open = new DialogButton("Open", IsDefault: true, Checks: true);
+        var dialog = new Dialog
+        {
+            Title = "Open with another program",
+            Message = "Its name or path, with options if it needs some. The files are added at the end.",
+            HasInput = true,
+            Check = text => ProgramCall.Parse(text) is null ? "Type the name of a program." : null,
+            Buttons = [open, new DialogButton("Cancel")],
+        };
+        if (await Dialogs.AskAsync(dialog) != open) return;
+        await Try(() =>
+        {
+            ProgramCall.Parse(dialog.Input)!.Start(folder.Path, files);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>Starts something; when it cannot be, says why.</summary>
+    private async Task Try(Func<Task> start)
+    {
+        try
+        {
+            await start();
         }
         catch (IOException e)
         {

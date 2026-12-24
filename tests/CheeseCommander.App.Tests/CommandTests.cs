@@ -26,6 +26,27 @@ public sealed class CommandTests : IDisposable
     private FolderView View => _app.ViewModel.Workspace.Active.Current.Browser.View;
 
     [AvaloniaFact]
+    public async Task Open_with_offers_apps_and_another_program()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Windows and macOS ask themselves.");
+        await _app.OpenAsync("dir", "a.txt");
+        _app.Press(PhysicalKey.Enter, RawInputModifiers.Control | RawInputModifiers.Shift);
+        await TestWindow.UntilAsync(() => _app.ViewModel.PaletteOpen);
+        _app.ViewModel.Palette.Query = "another program";
+        Assert.Equal("Another program…", _app.ViewModel.Palette.Rows[0].Name);
+        _app.Press(PhysicalKey.Enter);
+        Assert.Equal("Open with another program", _app.Dialog.Title);
+        _app.Dialog.Input = "sh -c \"cp $1 $1.opened\" sh";
+        _app.Dialog.ChooseDefault();
+        await TestWindow.UntilAsync(() => File.Exists(_app.In("dir/a.txt.opened")));
+
+        // The palette has the commands again, and did not remember the choice.
+        _app.ViewModel.OpenPalette();
+        Assert.True(_app.ViewModel.Palette.Rows.Count > 40);
+        Assert.Empty(_app.Settings.RecentCommands);
+    }
+
+    [AvaloniaFact]
     public void Every_default_key_belongs_to_one_command_and_can_be_in_a_menu()
     {
         var keys = _app.ViewModel.Keymap.Commands.SelectMany(c => c.Keys).ToList();
