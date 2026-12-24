@@ -75,8 +75,16 @@ internal sealed class OpenArchive(EntryPath file, Func<CancellationToken, Task<A
 
     private void Forget()
     {
-        _archive?.ContinueWith(
-            t => t.Result.Release(), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+        if (_archive is { IsCompletedSuccessfully: true })
+        {
+            // At once: whoever let go of it may want to delete the file, which Windows refuses while it is open.
+            _archive.Result.Release();
+        }
+        else
+        {
+            _archive?.ContinueWith(
+                t => t.Result.Release(), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+        }
         _archive = null;
     }
 }

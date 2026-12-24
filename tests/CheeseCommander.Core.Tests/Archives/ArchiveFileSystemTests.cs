@@ -37,7 +37,7 @@ public sealed class ArchiveFileSystemTests : IDisposable
         Assert.Equal("hello", await ReadAsync(root.Child("docs").Child("read me.txt")));
         Assert.Equal("", await ReadAsync(root.Child("docs").Child("árvíz.txt")));
         // Unpacked data does not stay.
-        Assert.Empty(Directory.Exists(Temporary) ? Directory.GetFiles(Temporary) : []);
+        AssertNothingIsOpen();
     }
 
     [Fact]
@@ -62,6 +62,7 @@ public sealed class ArchiveFileSystemTests : IDisposable
         var inner = EntryPath.RootOf(EntryPath.RootOf(At("outer.zip")).Child("dir").Child(name));
         Assert.Equal(["deep"], await NamesAsync(inner));
         Assert.Equal("found", await ReadAsync(inner.Child("deep").Child("file")));
+        AssertNothingIsOpen();
     }
 
     [Fact]
@@ -187,7 +188,10 @@ public sealed class ArchiveFileSystemTests : IDisposable
         watch!.Dispose();
         Assert.Equal('x', stream.ReadByte());
         await stream.DisposeAsync();
-        for (var i = 0; i < 100 && IsOpen(); i++) await Task.Delay(20, Cancellation);
+        // At once: Windows cannot delete a file that is still open.
+        Assert.False(IsOpen());
+
+        await NamesAsync(root);
         Assert.False(IsOpen());
 
         bool IsOpen() => Directory.GetFiles("/proc/self/fd").Any(f => new FileInfo(f).LinkTarget == In("a.zip"));
@@ -210,6 +214,14 @@ public sealed class ArchiveFileSystemTests : IDisposable
         DataStream = new MemoryStream(Encoding.UTF8.GetBytes(content)),
         ModificationTime = new DateTimeOffset(2020, 1, 2, 3, 4, 6, TimeSpan.Zero),
     });
+
+    /// <summary>Neither an archive nor unpacked data. On Linux that has no name any more, but is still among the open files.</summary>
+    private void AssertNothingIsOpen()
+    {
+        Assert.Empty(Directory.Exists(Temporary) ? Directory.GetFiles(Temporary) : []);
+        if (!OperatingSystem.IsLinux()) return;
+        Assert.DoesNotContain(Directory.GetFiles("/proc/self/fd"), f => new FileInfo(f).LinkTarget?.StartsWith(_root, StringComparison.Ordinal) == true);
+    }
 
     /// <summary>Makes an archive; folders have no content.</summary>
     private EntryPath Pack(string name, params (string Name, string? Content)[] entries)
