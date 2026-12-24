@@ -79,6 +79,10 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
             {
                 await files.CreateFolderAsync(folder.Child(name));
             }
+            catch (UnauthorizedAccessException) when (AdminShell.IsAvailable)
+            {
+                if (!await AskAdministratorAsync($"You may not make a folder in {folder}", admin => admin.CreateFolder(folder.Child(name).Path, CancellationToken.None))) return;
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 (text, problem) = (name, e.Message);
@@ -199,13 +203,54 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
             notify($"Changed the permissions of {(sources.Count == 1 ? $"'{sources[0].Name}'" : Count(sources.Count))}");
             return;
         }
+        var title = $"The permissions of {Count(problems.Count)} could not be changed";
+        if (AdminShell.IsAvailable)
+        {
+            await AskAdministratorAsync(title, admin =>
+            {
+                foreach (var source in sources)
+                {
+                    admin.ChangePermissions(source.Path, wanted, properties.EverythingBelow && Directory.Exists(source.Path), CancellationToken.None);
+                }
+            });
+            await tab.Browser.RefreshAsync();
+            return;
+        }
         await dialogs.AskAsync(new Dialog
         {
-            Title = $"The permissions of {Count(problems.Count)} could not be changed",
+            Title = title,
             Message = "Only the owner of a file can change them.",
             Details = [.. problems.Take(NamesShown).Select(p => $"{p.Path}: {p.Problem}"), .. problems.Count > NamesShown ? [$"and {problems.Count - NamesShown} more"] : Array.Empty<string>()],
             Buttons = [new DialogButton("OK", IsDefault: true)],
         });
+    }
+
+    /// <summary>Offers to do something with the administrator's rights, after the user's were not enough.</summary>
+    /// <returns>True when it is done.</returns>
+    private async Task<bool> AskAdministratorAsync(string title, Action<AdminShell> action)
+    {
+        var yes = new DialogButton("As _administrator", IsDefault: true);
+        var dialog = new Dialog
+        {
+            Title = title,
+            Message = "The system's administrator can do it. You will be asked for the password.",
+            Buttons = [yes, new DialogButton("Cancel")],
+        };
+        if (await dialogs.AskAsync(dialog) != yes) return false;
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var admin = AdminShell.Create()!;
+                action(admin);
+            });
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            await dialogs.TellAsync("It could not be done", e.Message);
+            return false;
+        }
     }
 
     private static PropertiesViewModel ReadProperties(IReadOnlyList<(EntryPath Path, FileEntry Entry)> found, bool inArchive)

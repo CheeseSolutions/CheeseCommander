@@ -13,6 +13,7 @@ public sealed class FileOperations : IDisposable
     private readonly ITrash _trash;
     private readonly RenameEntry _rename;
     private readonly IFileSystem _files;
+    private readonly Func<AdminShell?> _administrator;
     private readonly Lock _lock = new();
     private readonly List<Operation> _operations = [];
     private bool _working;
@@ -20,16 +21,17 @@ public sealed class FileOperations : IDisposable
 
     /// <param name="files">Reads the sources that are in archives.</param>
     public FileOperations(IOperationPrompts prompts, IFileSystem files)
-        : this(prompts, SystemTrash.Create(), Rename.TryRename, files)
+        : this(prompts, SystemTrash.Create(), Rename.TryRename, files, AdminShell.Create)
     {
     }
 
-    internal FileOperations(IOperationPrompts prompts, ITrash trash, RenameEntry rename, IFileSystem files)
+    internal FileOperations(IOperationPrompts prompts, ITrash trash, RenameEntry rename, IFileSystem files, Func<AdminShell?>? administrator = null)
     {
         _prompts = prompts;
         _trash = trash;
         _rename = rename;
         _files = files;
+        _administrator = administrator ?? (() => null);
     }
 
     /// <summary>An operation was added or is over; raised on any thread.</summary>
@@ -108,7 +110,8 @@ public sealed class FileOperations : IDisposable
         {
             operation.Checkpoint();
             operation.Start();
-            new OperationRunner(operation, _prompts, _trash, _rename, _files).Run();
+            using var administrator = _administrator();
+            new OperationRunner(operation, _prompts, _trash, _rename, _files, administrator).Run();
             return OperationState.Done;
         }
         catch (OperationCanceledException)

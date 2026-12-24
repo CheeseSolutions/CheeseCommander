@@ -30,6 +30,8 @@ keys and the speed, adds tabs and as many panes as you like, and is the same app
   them, and copy or drag out what you need. Alt+F5 packs files into a new one.
 - **Open with** any installed app (Ctrl+Shift+Enter), or in its default app with Enter.
 - **Properties and permissions** (Alt+Enter), also for many files at once and for everything in a folder.
+- **As administrator:** on Linux, when you may not copy, move or delete something, the app offers to do it with the
+  administrator's password. On Windows it can restart as administrator.
 - **Search** by name and by the text in files (Ctrl+F), and a quick filter for the current folder (Ctrl+S).
 - **Viewer** for text, hex and images. A file of many gigabytes opens as fast as a small one.
 - **Command line** in the current folder (Ctrl+E), or a terminal there (F9).
