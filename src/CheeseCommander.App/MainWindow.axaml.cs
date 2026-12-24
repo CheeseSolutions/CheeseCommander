@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
         WorkspaceView.Places = viewModel.Places;
         WorkspaceView.Workspace = viewModel.Workspace;
         viewModel.Files.Owner = this;
+        viewModel.CloseWindow = Close;
         WorkspaceView.Dropped += (paths, folder, move) => viewModel.Watch(viewModel.Files.PutAsync(paths, folder, move));
         viewModel.PlacesRequested += pane => viewModel.Watch(WorkspaceView.ViewOf(pane).OpenPlacesAsync());
         viewModel.CommandLineRequested += CommandLineView.FocusInput;

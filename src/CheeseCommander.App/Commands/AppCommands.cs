@@ -23,6 +23,8 @@ internal static class AppCommands
     {
         var workspace = app.Workspace;
         var files = app.Files;
+        Command[] windows = !OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess ? []
+            : [Everywhere("app.administrator", "App", "Restart as administrator", () => Do(app.RestartAsAdministratorAsync()))];
         return
         [
             Make(View, "Files", "View", () => Do(app.ViewCurrentAsync()), "F3"),
@@ -85,6 +87,7 @@ internal static class AppCommands
             Everywhere("app.settings", "App", "Settings", () => app.SettingsOpen = !app.SettingsOpen, "Ctrl+,"),
             Everywhere("app.palette", "App", "All commands", app.OpenPalette, "F1", "Ctrl+Shift+P"),
             Everywhere("app.shortcuts", "App", "Change keyboard shortcuts", app.OpenShortcuts, "Ctrl+K"),
+            .. windows,
         ];
 
         FolderBrowser Browser() => workspace.Active.Current.Browser;

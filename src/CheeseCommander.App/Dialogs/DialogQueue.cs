@@ -66,16 +66,19 @@ internal sealed class DialogQueue : IOperationPrompts
         {
             var skip = new DialogButton("_Skip", IsDefault: true);
             var retry = new DialogButton("_Try again");
+            var administrator = new DialogButton("As _administrator");
             var dialog = new Dialog
             {
                 Title = $"Problem with '{problem.Path.Name}'",
                 Message = problem.Message,
                 Details = [problem.Path.ToString()],
                 CheckBoxText = "Skip all further problems",
-                Buttons = [skip, retry, new DialogButton("Cancel")],
+                Buttons = [skip, retry, .. problem.CanBeAdministrator ? new[] { administrator } : [], new DialogButton("Cancel")],
             };
             var answer = await AskAsync(dialog, cancellationToken: cancellationToken);
-            var choice = answer == skip ? ErrorChoice.Skip : answer == retry ? ErrorChoice.Retry : ErrorChoice.Cancel;
+            var choice = answer == skip ? ErrorChoice.Skip : answer == retry ? ErrorChoice.Retry
+                : answer == administrator ? ErrorChoice.AsAdministrator
+                : ErrorChoice.Cancel;
             return new ErrorAnswer(choice, dialog.IsChecked);
         });
 

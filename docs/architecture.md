@@ -20,6 +20,9 @@ CheeseCommander.App ──► CheeseCommander.Core
     asks about conflicts and errors through `IOperationPrompts`. Files are written under a temporary name
     (`.*.cheesecommander-part`) and renamed when complete. Copies out of an archive make its links last, so a link
     cannot redirect the archive's own files; `WindowsNames` changes names that Windows would take for something else.
+    When the user's rights are not enough, the user can let the rest of the operation work through an `AdminShell` (in
+    `Native`, Linux only): one root shell from `pkexec`, for one operation, with one password. The app itself never runs
+    as root. It gets quoted absolute paths, and archives are read by the user before the finished file goes to it.
   - `Listing`: `FolderView` is what a file list shows (rows, cursor, marks, order, filter, and folder sizes once asked
     for); `FolderBrowser` walks through folders and keeps the view up to date from the watcher.
   - `Workspaces`: `Workspace` is the window's layout as a tree (`Split`, `Pane` with `FolderTab`s), the active pane and

@@ -31,12 +31,16 @@ public enum ConflictChoice
 public sealed record ConflictAnswer(ConflictChoice Choice, bool ForAll = false);
 
 /// <summary>Something that could not be done, and why.</summary>
-public sealed record OperationError(EntryPath Path, string Message);
+/// <param name="CanBeAdministrator">The user may not do it, but the system's administrator may.</param>
+public sealed record OperationError(EntryPath Path, string Message, bool CanBeAdministrator = false);
 
 public enum ErrorChoice
 {
     Skip,
     Retry,
+
+    /// <summary>Does this, and everything else in the operation that needs it, as the administrator.</summary>
+    AsAdministrator,
     Cancel,
 }
 

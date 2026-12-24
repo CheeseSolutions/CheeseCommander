@@ -5,7 +5,7 @@ using CheeseCommander.Core.Native;
 namespace CheeseCommander.Core.Operations;
 
 /// <summary>Does one operation, on the queue's thread.</summary>
-internal sealed class OperationRunner(Operation operation, IOperationPrompts prompts, ITrash trash, RenameEntry rename, IFileSystem files)
+internal sealed class OperationRunner(Operation operation, IOperationPrompts prompts, ITrash trash, RenameEntry rename, IFileSystem files, AdminShell? administrator)
 {
     private static readonly EnumerationOptions Everything = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
@@ -21,6 +21,9 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
     private (EntryPath Folder, Dictionary<string, FileEntry> Entries)? _listed;
     private ConflictChoice? _conflictForAll;
     private bool _skipErrors;
+
+    /// <summary>The user let this operation work as the administrator, where the user's own rights are not enough.</summary>
+    private bool _asAdministrator;
 
     private OperationRequest Request => operation.Request;
 
@@ -53,7 +56,7 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
     {
         using var open = files.KeepOpen(Request.Sources[0]);
         // The user can name a folder that does not exist yet.
-        if (!Attempt(targetFolder, () => Directory.CreateDirectory(targetFolder.Path))) return;
+        if (!Attempt(targetFolder, () => Directory.CreateDirectory(targetFolder.Path), admin => admin.CreateFolders(targetFolder.Path, operation.Token))) return;
         var later = new List<(EntryPath Source, EntryPath Target)>();
         foreach (var source in Request.Sources)
         {
@@ -83,6 +86,16 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
                     return;
                 }
                 later.Add((source, target));
+            }, !move ? null : admin =>
+            {
+                if (Facts(target) is not null)
+                {
+                    later.Add((source, target));
+                    return;
+                }
+                admin.Move(source.Path, target.Path, replace: false, operation.Token);
+                operation.AddTotal(0, 1);
+                operation.AddDone(0, 1);
             });
         }
 
@@ -192,6 +205,7 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
 
         var created = false;
         var renamed = false;
+        var asAdministrator = false;
         var skipped = false;
         var ready = Attempt(node.Path, () =>
         {
@@ -220,6 +234,16 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
             }
             FileCopier.CreateFolder(target.Path);
             created = true;
+        }, admin =>
+        {
+            if (move && Facts(target) is null)
+            {
+                admin.Move(node.Path.Path, target.Path, replace: false, operation.Token);
+                renamed = true;
+                return;
+            }
+            admin.CreateFolder(target.Path, operation.Token);
+            asAdministrator = true;
         });
         if (!ready || skipped || renamed)
         {
@@ -232,8 +256,13 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
 
         // Last: a read-only folder could not be filled, and filling it changes its date.
         if (created) FileCopier.CopyFolderFacts(node.Path.Path, target.Path);
+        if (asAdministrator)
+        {
+            var mode = WithMode(node).Mode ?? (UnixFileMode)0b111_101_101;
+            Attempt(target, () => administrator!.SetFacts(target.Path, mode, node.Entry.Modified, operation.Token));
+        }
         operation.AddDone(0, 1);
-        return complete && (!move || Attempt(node.Path, () => DeleteEntry(node)));
+        return complete && (!move || Attempt(node.Path, () => DeleteEntry(node), DeleteAs(node)));
     }
 
     private bool TransferFile(SourceNode node, EntryPath target, bool move)
@@ -241,11 +270,13 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
         var arrived = false;
         var copied = false;
         var bytes = 0L;
+        (EntryPath To, bool Replace)? decided = null;
         Attempt(node.Path, () =>
         {
             operation.Checkpoint();
             operation.AddDone(-bytes, 0);
             bytes = 0;
+            decided = null;
             if (!copied)
             {
                 var to = target;
@@ -265,6 +296,7 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
                     }
                 }
 
+                decided = (to, replace);
                 if (move && rename(node.Path.Path, to.Path, replace))
                 {
                     arrived = true;
@@ -288,6 +320,29 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
             }
             if (move) DeleteEntry(node);
             arrived = true;
+        }, admin =>
+        {
+            if (!copied)
+            {
+                if (decided is not var (to, replace)) throw new IOException("The folder it goes to cannot be read.");
+                if (move)
+                {
+                    admin.Move(node.Path.Path, to.Path, replace, operation.Token);
+                    arrived = true;
+                    return;
+                }
+                if (node.IsUnpacked)
+                {
+                    UnpackAs(admin, node, to, replace);
+                }
+                else
+                {
+                    admin.Copy(node.Path.Path, to.Path, replace, operation.Token);
+                }
+                copied = true;
+            }
+            if (move) admin.Delete(node.Path.Path, isFolder: false, operation.Token);
+            arrived = true;
         });
         // Skipped files and changed sizes count in full, so the bar ends at its end.
         operation.AddDone(node.Size - bytes, 1);
@@ -308,9 +363,35 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
         var complete = node.IsComplete;
         foreach (var child in node.Children) complete &= Delete(child);
         // A folder with something left in it only repeats the error about what is left.
-        var deleted = complete && Attempt(node.Path, () => DeleteEntry(node));
+        var deleted = complete && Attempt(node.Path, () => DeleteEntry(node), DeleteAs(node));
         operation.AddDone(node.Size, 1);
         return deleted;
+    }
+
+    private Action<AdminShell> DeleteAs(SourceNode node) => admin => admin.Delete(node.Path.Path, node.IsFolder, operation.Token);
+
+    /// <summary>The administrator only gets the finished file: archives are read by the user.</summary>
+    private void UnpackAs(AdminShell admin, SourceNode node, EntryPath to, bool replace)
+    {
+        var folder = Directory.CreateTempSubdirectory("cheesecommander-").FullName;
+        try
+        {
+            var file = Path.Join(folder, "file");
+            if (node.Entry.IsLink)
+            {
+                FileCopier.UnpackLink(node.Entry, file, replace: false, rename);
+            }
+            else
+            {
+                using var content = files.OpenOnceAsync(node.Path).GetAwaiter().GetResult();
+                FileCopier.Unpack(content, node.Entry, file, replace: false, rename, _ => operation.Checkpoint());
+            }
+            admin.Copy(file, to.Path, replace, operation.Token);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     private static void DeleteEntry(SourceNode node)
@@ -425,7 +506,8 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
     }
 
     /// <summary>Does something that can fail; the user decides whether to try again, skip it or stop.</summary>
-    private bool Attempt(EntryPath path, Action action)
+    /// <param name="asAdministrator">Does the same with more rights, when the user's own are not enough.</param>
+    private bool Attempt(EntryPath path, Action action, Action<AdminShell>? asAdministrator = null)
     {
         while (true)
         {
@@ -437,18 +519,45 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                var error = new OperationError(path, e.Message);
-                var choice = ErrorChoice.Skip;
-                if (!_skipErrors)
+                var canBe = e is UnauthorizedAccessException && administrator is not null && asAdministrator is not null;
+                var error = new OperationError(path, e.Message, canBe);
+                var choice = canBe && _asAdministrator ? ErrorChoice.AsAdministrator : Ask();
+                // Not from the start: that could ask about an existing file again.
+                while (choice == ErrorChoice.AsAdministrator)
                 {
-                    var answer = prompts.AskErrorAsync(error, operation.Token).GetAwaiter().GetResult();
-                    choice = answer.Choice;
-                    _skipErrors = answer is { Choice: ErrorChoice.Skip, ForAll: true };
+                    if (TryAs() is not { } problem) return true;
+                    error = error with { Message = problem };
+                    choice = Ask();
                 }
+
+                ErrorChoice Ask()
+                {
+                    if (_skipErrors) return ErrorChoice.Skip;
+                    var answer = prompts.AskErrorAsync(error, operation.Token).GetAwaiter().GetResult();
+                    _skipErrors = answer is { Choice: ErrorChoice.Skip, ForAll: true };
+                    return answer.Choice;
+                }
+
                 if (choice == ErrorChoice.Retry) continue;
                 operation.AddError(error);
                 if (choice == ErrorChoice.Cancel) throw Cancelled();
                 return false;
+            }
+        }
+
+        string? TryAs()
+        {
+            try
+            {
+                asAdministrator!(administrator!);
+                _asAdministrator = true;
+                return null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Asked again, so that a wrong password does not come up for every file.
+                _asAdministrator = false;
+                return e.Message;
             }
         }
     }

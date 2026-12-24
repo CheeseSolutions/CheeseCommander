@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia.Threading;
 using CheeseCommander.App.Commands;
@@ -534,6 +535,33 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         Operations.Dispose();
         await Task.WhenAll(running.Select(o => o.Finished));
         return true;
+    }
+
+    /// <summary>Closes the window; set by it.</summary>
+    public Action? CloseWindow { get; set; }
+
+    /// <summary>Windows gives the rights to a whole program: it asks, and this one makes room for the new one.</summary>
+    public Task RestartAsAdministratorAsync()
+    {
+        if (Operations.Operations.Count > 0)
+        {
+            Notify("Files are still being worked on. Restart when that is done.");
+            return Task.CompletedTask;
+        }
+        // The new one reads where the panes are.
+        _app.Settings.Settings.Layout = Workspace.Save();
+        _app.Settings.Save();
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" });
+        }
+        catch (Win32Exception)
+        {
+            Notify("Windows did not allow it.");
+            return Task.CompletedTask;
+        }
+        CloseWindow?.Invoke();
+        return Task.CompletedTask;
     }
 
     /// <summary>Keeps the layout for the next start.</summary>
