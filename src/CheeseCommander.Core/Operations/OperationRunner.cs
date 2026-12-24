@@ -4,10 +4,20 @@ using CheeseCommander.Core.Native;
 namespace CheeseCommander.Core.Operations;
 
 /// <summary>Does one operation, on the queue's thread.</summary>
-internal sealed class OperationRunner(Operation operation, IOperationPrompts prompts, ITrash trash, RenameEntry rename)
+internal sealed class OperationRunner(Operation operation, IOperationPrompts prompts, ITrash trash, RenameEntry rename, IFileSystem files)
 {
     private static readonly EnumerationOptions Everything = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
+    /// <summary>
+    /// Links from archives, made when everything else is there. An archive could otherwise put a link in the way of its
+    /// own files, and have them written to where it leads.
+    /// </summary>
+    private readonly List<(SourceNode Node, EntryPath Target)> _links = [];
+
+    /// <summary>Folders from archives: their dates come last, as filling them changes those.</summary>
+    private readonly List<(SourceNode Node, EntryPath Target)> _unpacked = [];
+
+    private (EntryPath Folder, Dictionary<string, FileEntry> Entries)? _listed;
     private ConflictChoice? _conflictForAll;
     private bool _skipErrors;
 
@@ -37,12 +47,13 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
 
     private void TransferAll(EntryPath targetFolder, bool move)
     {
+        using var open = files.KeepOpen(Request.Sources[0]);
         // The user can name a folder that does not exist yet.
         if (!Attempt(targetFolder, () => Directory.CreateDirectory(targetFolder.Path))) return;
         var later = new List<(EntryPath Source, EntryPath Target)>();
         foreach (var source in Request.Sources)
         {
-            var target = targetFolder.Child(Request.NewName ?? source.Name);
+            var target = targetFolder.Child(Request.NewName ?? NameOnDisk(source));
             Attempt(source, () =>
             {
                 if (source.Equals(target))
@@ -76,12 +87,19 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
         {
             if (node is not null) Transfer(node, target, move);
         }
+        foreach (var (node, target) in _links) TransferFile(node, target, move: false);
+        foreach (var (node, target) in Enumerable.Reverse(_unpacked)) FileCopier.SetModified(target.Path, node.Entry);
     }
 
     /// <returns>True when all of the node arrived (and, for a move, left).</returns>
     private bool Transfer(SourceNode node, EntryPath target, bool move)
     {
         operation.Working(node.Path);
+        if (node is { IsUnpacked: true, Entry.IsLink: true })
+        {
+            _links.Add((node, target));
+            return true;
+        }
         if (!node.IsFolder) return TransferFile(node, target, move);
 
         var created = false;
@@ -106,6 +124,12 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
                 renamed = true;
                 return;
             }
+            if (node.IsUnpacked)
+            {
+                FileCopier.UnpackFolder(node.Entry, target.Path);
+                _unpacked.Add((node, target));
+                return;
+            }
             FileCopier.CreateFolder(target.Path);
             created = true;
         });
@@ -116,7 +140,7 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
         }
 
         var complete = node.IsComplete;
-        foreach (var child in node.Children) complete &= Transfer(child, target.Child(child.Path.Name), move);
+        foreach (var child in node.Children) complete &= Transfer(child, target.Child(NameOnDisk(child.Path)), move);
 
         // Last: a read-only folder could not be filled, and filling it changes its date.
         if (created) FileCopier.CopyFolderFacts(node.Path.Path, target.Path);
@@ -158,12 +182,19 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
                     arrived = true;
                     return;
                 }
-                FileCopier.Copy(node.Path.Path, to.Path, node.Entry.IsLink, replace, rename, count =>
+                if (node is { IsUnpacked: true, Entry.IsLink: true })
                 {
-                    bytes += count;
-                    operation.AddDone(count, 0);
-                    operation.Checkpoint();
-                });
+                    FileCopier.UnpackLink(node.Entry, to.Path, replace, rename);
+                }
+                else if (node.IsUnpacked)
+                {
+                    using var content = files.OpenOnceAsync(node.Path).GetAwaiter().GetResult();
+                    FileCopier.Unpack(content, node.Entry, to.Path, replace, rename, Count);
+                }
+                else
+                {
+                    FileCopier.Copy(node.Path.Path, to.Path, node.Entry.IsLink, replace, rename, Count);
+                }
                 // A retry after this only has to delete the source.
                 copied = true;
             }
@@ -173,6 +204,13 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
         // Skipped files and changed sizes count in full, so the bar ends at its end.
         operation.AddDone(node.Size - bytes, 1);
         return arrived;
+
+        void Count(long count)
+        {
+            bytes += count;
+            operation.AddDone(count, 0);
+            operation.Checkpoint();
+        }
     }
 
     private bool Delete(SourceNode node)
@@ -219,7 +257,7 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
         SourceNode? node = null;
         Attempt(path, () => node = new SourceNode(
             NotRoot(path),
-            Facts(path) ?? throw new FileNotFoundException("It does not exist any more.")));
+            (path.Container is null ? Facts(path) : FactsInArchive(path)) ?? throw new FileNotFoundException("It does not exist any more.")));
         if (node is not null) ReadChildren(node);
         return node;
     }
@@ -234,6 +272,11 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
         node.IsComplete = Attempt(node.Path, () =>
         {
             node.Children.Clear();
+            if (node.IsUnpacked)
+            {
+                node.Children.AddRange(List(node.Path).Select(e => new SourceNode(node.Path.Child(e.Name), e)));
+                return;
+            }
             foreach (var info in new DirectoryInfo(node.Path.Path).EnumerateFileSystemInfos("*", Everything))
             {
                 node.Children.Add(new SourceNode(node.Path.Child(info.Name), Facts(info)));
@@ -241,6 +284,23 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
         });
         foreach (var child in node.Children) ReadChildren(child);
     }
+
+    private IReadOnlyList<FileEntry> List(EntryPath folder) => files.ListAsync(folder, operation.Token).GetAwaiter().GetResult();
+
+    private FileEntry? FactsInArchive(EntryPath path)
+    {
+        // The sources are mostly from one folder, and can be many.
+        var folder = path.Parent!;
+        if (_listed is not { } listed || !listed.Folder.Equals(folder))
+        {
+            _listed = listed = (folder, List(folder).ToDictionary(e => e.Name, StringComparer.Ordinal));
+        }
+        return listed.Entries.GetValueOrDefault(path.Name);
+    }
+
+    /// <summary>The name an entry gets on the disk: archives can have names that Windows cannot.</summary>
+    private static string NameOnDisk(EntryPath path) =>
+        path.Container is not null && OperatingSystem.IsWindows() ? WindowsNames.Fix(path.Name) : path.Name;
 
     private void CountAll(SourceNode node)
     {

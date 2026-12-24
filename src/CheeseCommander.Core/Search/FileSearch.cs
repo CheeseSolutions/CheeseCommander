@@ -27,6 +27,7 @@ public sealed class FileSearch(IFileSystem files, SearchQuery query)
     {
         var waiting = new Stack<EntryPath>([query.Folder]);
         var gate = new Lock();
+        using var open = files.KeepOpen(query.Folder);
         while (waiting.TryPop(out var folder))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -73,7 +74,7 @@ public sealed class FileSearch(IFileSystem files, SearchQuery query)
     {
         try
         {
-            await using var stream = await files.OpenReadAsync(path);
+            await using var stream = await files.OpenOnceAsync(path);
             return await TextFinder.ContainsAsync(stream, query.Text, query.MatchCase, cancellationToken);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

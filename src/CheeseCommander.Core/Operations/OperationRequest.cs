@@ -16,9 +16,9 @@ public sealed record OperationRequest
     private OperationRequest(OperationKind kind, IReadOnlyList<EntryPath> sources, EntryPath? target, string? newName)
     {
         if (sources.Count == 0) throw new ArgumentException("There is nothing to work on.", nameof(sources));
-        if (sources.Append(target).Any(p => p?.Container is not null))
+        if (target?.Container is not null || (kind != OperationKind.Copy && sources.Any(s => s.Container is not null)))
         {
-            throw new ArgumentException("Only entries on the local disk are supported.", nameof(sources));
+            throw new ArgumentException("Archives cannot be changed, only copied from.", nameof(sources));
         }
         Kind = kind;
         Sources = sources;

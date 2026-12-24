@@ -1,3 +1,4 @@
+using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Native;
 using Microsoft.Win32.SafeHandles;
 
@@ -18,8 +19,7 @@ internal static class FileCopier
     /// <param name="clone">False copies the data even where the disk can share it (tests).</param>
     public static void Copy(string source, string target, bool isLink, bool replace, RenameEntry rename, Action<long> progress, bool clone = true)
     {
-        var temporary = Path.Join(Path.GetDirectoryName(target), $".{Guid.NewGuid():N}.cheesecommander-part");
-        try
+        Write(target, replace, rename, temporary =>
         {
             if (isLink)
             {
@@ -29,6 +29,87 @@ internal static class FileCopier
             {
                 CopyData(source, temporary, progress, clone);
             }
+        });
+    }
+
+    /// <summary>Writes a file from an archive.</summary>
+    /// <exception cref="IOException">Also when the content is not as long as the archive says.</exception>
+    public static void Unpack(Stream content, FileEntry entry, string target, bool replace, RenameEntry rename, Action<long> progress) =>
+        Write(target, replace, rename, temporary =>
+        {
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, BufferSize = 0 };
+            // What the user's own settings (umask) forbid stays forbidden.
+            if (!OperatingSystem.IsWindows() && entry.Mode is { } mode) options.UnixCreateMode = mode | UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            var size = 0L;
+            using (var to = new FileStream(temporary, options))
+            {
+                var buffer = GC.AllocateUninitializedArray<byte>((int)Math.Clamp(entry.Size ?? 0, 1, ChunkSize));
+                while (content.Read(buffer) is var count and > 0)
+                {
+                    to.Write(buffer, 0, count);
+                    size += count;
+                    progress(count);
+                }
+            }
+            if (size != entry.Size) throw new IOException("The archive is damaged: the file is not as long as it should be.");
+            SetModified(temporary, entry);
+        });
+
+    /// <summary>Makes a link from an archive, whether or not there is something where it leads.</summary>
+    public static void UnpackLink(FileEntry entry, string target, bool replace, RenameEntry rename)
+    {
+        if (entry.LinkTarget is not { Length: > 0 } to) throw new IOException("The link cannot be read.");
+        Write(target, replace, rename, temporary =>
+        {
+            if (entry.IsFolder)
+            {
+                Directory.CreateSymbolicLink(temporary, to);
+            }
+            else
+            {
+                File.CreateSymbolicLink(temporary, to);
+            }
+        });
+    }
+
+    public static void UnpackFolder(FileEntry entry, string target)
+    {
+        if (!OperatingSystem.IsWindows() && entry.Mode is { } mode)
+        {
+            // A read-only one could not be filled.
+            Directory.CreateDirectory(target, mode | UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        else
+        {
+            Directory.CreateDirectory(target);
+        }
+    }
+
+    public static void SetModified(string path, FileEntry entry)
+    {
+        try
+        {
+            if (entry.IsFolder)
+            {
+                Directory.SetLastWriteTimeUtc(path, entry.Modified.UtcDateTime);
+            }
+            else
+            {
+                File.SetLastWriteTimeUtc(path, entry.Modified.UtcDateTime);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // As in CopyFolderFacts; archives can also have dates that no disk can keep.
+        }
+    }
+
+    private static void Write(string target, bool replace, RenameEntry rename, Action<string> write)
+    {
+        var temporary = Path.Join(Path.GetDirectoryName(target), $".{Guid.NewGuid():N}.cheesecommander-part");
+        try
+        {
+            write(temporary);
             if (!rename(temporary, target, replace)) throw new IOException("The copy could not be given its name.");
         }
         catch

@@ -35,6 +35,9 @@ public sealed class EntryPathTests
         Assert.Equal(inside, file.Parent!.Parent);
         Assert.Equal(archive.Parent, inside.Parent);
         Assert.NotEqual(archive, inside);
+        Assert.Equal("a.zip", inside.Name);
+        Assert.Equal(archive.Parent, file.OnDisk);
+        Assert.Equal(archive.Parent, EntryPath.RootOf(file).OnDisk);
     }
 
     [Fact]

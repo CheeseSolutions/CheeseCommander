@@ -10,6 +10,7 @@ using CheeseCommander.App.Search;
 using CheeseCommander.App.Shortcuts;
 using CheeseCommander.App.Terminal;
 using CheeseCommander.App.Viewing;
+using CheeseCommander.Core.Archives;
 using CheeseCommander.Core.Commands;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
@@ -40,14 +41,14 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         _theme = theme;
         Updates = new UpdateBannerViewModel(AppMain.UpdaterOptions, app.Updates, this);
         MenuEntry = new DesktopEntryViewModel(LauncherEntry, typeof(MainViewModel).Assembly, Notify);
-        var files = new LocalFileSystem();
+        var files = new ArchiveFileSystem(new LocalFileSystem(), Path.Combine(app.Paths.Cache, "unpacked"));
         Workspace = Workspace.Create(
             files,
             action => Dispatcher.UIThread.Post(action),
             app.Settings.Settings.Layout,
             EntryPath.Local(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
         Workspace.ShowHidden = app.Settings.Settings.ShowHidden;
-        Operations = new FileOperations(Dialogs);
+        Operations = new FileOperations(Dialogs, files);
         Running = new OperationsViewModel(Operations);
         Files = new FileActions(Workspace, files, Operations, Dialogs, Notify);
         Keymap = new Keymap(AppCommands.Create(this), app.Settings.Settings.Shortcuts);
@@ -202,6 +203,15 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         {
             await browser.OpenAsync(folder.Child(entry.Name));
         }
+        else if (!entry.IsBroken && ArchiveKinds.IsArchive(entry.Name))
+        {
+            await OpenArchiveAsync(browser, folder.Child(entry.Name));
+        }
+        else if (folder.Container is not null)
+        {
+            // Other apps cannot read it there.
+            if (!entry.IsBroken) await ViewAsync(folder.Child(entry.Name));
+        }
         else if (Programs.Runs(folder.Child(entry.Name), entry))
         {
             try
@@ -217,6 +227,23 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
         {
             Notify($"'{entry.Name}' could not be opened.");
         }
+    }
+
+    /// <summary>Shows what is in an archive. A large one that is compressed as a whole takes a while, and says so.</summary>
+    private async Task OpenArchiveAsync(FolderBrowser browser, EntryPath archive)
+    {
+        var reading = $"Reading '{archive.Name}'…";
+        var opening = browser.OpenAsync(EntryPath.RootOf(archive));
+        try
+        {
+            await opening.WaitAsync(TimeSpan.FromMilliseconds(500));
+        }
+        catch (TimeoutException)
+        {
+            Notify(reading);
+            await opening;
+        }
+        if (Status == reading) Status = null;
     }
 
     /// <summary>
@@ -305,6 +332,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     /// <summary>F4: the file at the cursor.</summary>
     public async Task EditCurrentAsync()
     {
+        if (Workspace.Active.Current.Folder.Container is not null)
+        {
+            Notify("Files in archives can be viewed (F3), not edited. Copy it out first (F5).");
+            return;
+        }
         if (CurrentFile() is { } file) await EditAsync(file);
     }
 
@@ -343,7 +375,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
 
     public void OpenTerminal()
     {
-        if (Workspace.Active.Current.Browser.Folder is not { Container: null } folder) return;
+        // For a place in an archive, the folder that has the archive.
+        var folder = Workspace.Active.Current.Folder.OnDisk;
         if ((ProgramCall.Parse(Terminal) ?? Terminals.Find(folder.Path)) is not { } terminal)
         {
             Notify("No terminal was found. One can be set in the settings.");
@@ -450,11 +483,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged, IUpdateHost, IDisp
     /// <summary>Opens a web page; the window sets it (its launcher).</summary>
     public Func<string, Task>? OpenUrl { get; set; }
 
-    /// <summary>The file at the active pane's cursor; null, with a notice, when it is not a file on the disk.</summary>
+    /// <summary>The file at the active pane's cursor; null, with a notice, when it is not a file.</summary>
     private EntryPath? CurrentFile()
     {
         var browser = Workspace.Active.Current.Browser;
-        if (browser.Folder is { Container: null } folder && browser.View.Current is { IsFolder: false, IsBroken: false } entry) return folder.Child(entry.Name);
+        if (browser.Folder is { } folder && browser.View.Current is { IsFolder: false, IsBroken: false } entry) return folder.Child(entry.Name);
         Notify("Move to a file first.");
         return null;
     }

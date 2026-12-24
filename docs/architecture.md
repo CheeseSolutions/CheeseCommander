@@ -6,13 +6,19 @@ CheeseCommander.App ──► CheeseCommander.Core
 
 - **CheeseCommander.Core**: the domain. No UI references; AOT-compatible; this is the app's API.
   - `Files`: `IFileSystem` lists and watches folders and opens files (`LocalFileSystem` is the disk). An `EntryPath` is a
-    local path or a path inside a container file, so archives can be browsed like folders later. `EntryOrder` sorts a
+    local path or a path inside a container file, which is how archives are browsed like folders. `EntryOrder` sorts a
     listing; names go by the user's language, with numbers by value. `FolderSize` adds up a folder, `FileKinds` tells a
     file's kind by its extension, and `NameMasks` reads masks such as `*.jpg; *.png`.
+  - `Archives`: `ArchiveFileSystem` adds the insides of zip, tar, tar.gz and tar.zst files to the local disk, read-only,
+    with .NET's own readers. `ArchiveKinds` knows them by name. An archive is open only while a pane, a copy or a stream
+    uses it, so it does not keep a disk from being unmounted. A compressed tar has no table of contents: it is unpacked
+    once to a private temporary file in the cache folder, which has no name on Linux and macOS (Windows deletes it with
+    its handle), so a crash leaves nothing. Names in archives are not trusted: `ArchiveNode` drops `/` and `..`.
   - `Operations`: `FileOperations` runs copies, moves and deletes one after another on its own thread; renames in place
     and the trash do not wait for them. An `OperationRunner` first reads the source tree, then works through it, and
     asks about conflicts and errors through `IOperationPrompts`. Files are written under a temporary name
-    (`.*.cheesecommander-part`) and renamed when complete.
+    (`.*.cheesecommander-part`) and renamed when complete. Copies out of an archive make its links last, so a link
+    cannot redirect the archive's own files; `WindowsNames` changes names that Windows would take for something else.
   - `Listing`: `FolderView` is what a file list shows (rows, cursor, marks, order, filter, and folder sizes once asked
     for); `FolderBrowser` walks through folders and keeps the view up to date from the watcher.
   - `Workspaces`: `Workspace` is the window's layout as a tree (`Split`, `Pane` with `FolderTab`s), the active pane and

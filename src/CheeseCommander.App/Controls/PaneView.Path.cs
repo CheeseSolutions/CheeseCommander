@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using CheeseCommander.Core.Archives;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
 using CheeseCommander.Core.Workspaces;
@@ -139,6 +140,8 @@ public sealed partial class PaneView
             PathBox.Text = Pane.Current.Folder.ToString();
             return;
         }
+        // Text cannot say that a part of it is an archive.
+        if (path.Container is null && !Path.Exists(path.Path) && ArchiveKinds.FindInside(path) is { } inside) path = inside;
         // A file's path leads to the file in its folder.
         var opened = path.Container is null && File.Exists(path.Path) && path.Parent is { } parent
             ? await browser.OpenAsync(parent, path.Name)

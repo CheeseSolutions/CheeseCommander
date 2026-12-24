@@ -225,19 +225,13 @@ public sealed class Workspace : IDisposable
             return new LayoutState { Down = split.IsDown, Share = split.Share, First = Save(split.First), Second = Save(split.Second) };
         }
         var pane = (Pane)node;
+        // A place inside an archive is saved as the folder the archive is in.
         return new LayoutState
         {
-            Tabs = [.. pane.Tabs.Select(t => new TabState(OnDisk(t.Folder).Path, t.Browser.View.Order.Column, t.Browser.View.Order.Descending))],
+            Tabs = [.. pane.Tabs.Select(t => new TabState(t.Folder.OnDisk.Path, t.Browser.View.Order.Column, t.Browser.View.Order.Descending))],
             CurrentTab = IndexOf(pane, pane.Current),
             Active = pane == Active,
         };
-    }
-
-    /// <summary>A place inside an archive is saved as the folder the archive is in.</summary>
-    private static EntryPath OnDisk(EntryPath path)
-    {
-        while (path.Container is { } container) path = container.Container is null ? container.Parent! : container;
-        return path;
     }
 
     /// <returns>Null when nothing usable is left of it: the file can be edited by hand.</returns>
