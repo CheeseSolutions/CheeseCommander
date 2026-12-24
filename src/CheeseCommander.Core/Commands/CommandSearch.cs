@@ -4,13 +4,16 @@ namespace CheeseCommander.Core.Commands;
 public static class CommandSearch
 {
     /// <param name="recent">Ids of the commands used last, the latest first: they come first, also among equal matches.</param>
-    public static IReadOnlyList<Command> Find(Keymap keymap, string query, IReadOnlyList<string> recent)
+    public static IReadOnlyList<Command> Find(Keymap keymap, string query, IReadOnlyList<string> recent) =>
+        Find(keymap.Commands, keymap.KeysOf, query, recent);
+
+    public static IReadOnlyList<Command> Find(IEnumerable<Command> commands, Func<Command, IReadOnlyList<Shortcut>> keysOf, string query, IReadOnlyList<string> recent)
     {
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return
         [
-            .. keymap.Commands
-                .Select((command, index) => (command, index, score: Score(command, keymap.KeysOf(command), words)))
+            .. commands
+                .Select((command, index) => (command, index, score: Score(command, keysOf(command), words)))
                 .Where(c => c.score > 0)
                 .OrderByDescending(c => c.score)
                 .ThenBy(c => Recency(recent, c.command))

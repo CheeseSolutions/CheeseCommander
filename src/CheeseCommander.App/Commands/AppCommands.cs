@@ -27,6 +27,7 @@ internal static class AppCommands
         [
             Make(View, "Files", "View", () => Do(app.ViewCurrentAsync()), "F3"),
             Make(Edit, "Files", "Edit", () => Do(app.EditCurrentAsync()), "F4"),
+            Make("file.openWith", "Files", "Open with…", () => Do(app.OpenWithAsync()), "Ctrl+Shift+Enter"),
             Make(Copy, "Files", "Copy", () => Do(files.CopyAsync()), "F5"),
             Make(Move, "Files", "Move", () => Do(files.MoveAsync()), "F6"),
             Make("file.pack", "Files", "Pack into an archive", () => Do(files.PackAsync()), "Alt+F5"),
