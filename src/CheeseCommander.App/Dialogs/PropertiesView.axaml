@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="using:CheeseCommander.App.Dialogs"
+             x:Class="CheeseCommander.App.Dialogs.PropertiesView"
+             x:DataType="d:PropertiesViewModel">
+  <StackPanel Spacing="12">
+    <ItemsControl ItemsSource="{Binding Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="d:PropertyRow">
+          <Grid ColumnDefinitions="90,*" Margin="0,2">
+            <TextBlock Classes="muted" Text="{Binding Name}" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Spacing="4" IsVisible="{Binding HasPermissions}">
+      <Grid ColumnDefinitions="90,80,80,80" RowDefinitions="Auto,Auto,Auto,Auto">
+        <TextBlock Grid.Column="1" Classes="muted" Text="Read" />
+        <TextBlock Grid.Column="2" Classes="muted" Text="Write" />
+        <TextBlock Grid.Column="3" Classes="muted" Text="Run, enter" />
+        <TextBlock Grid.Row="1" Text="Owner" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="2" Text="Group" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="3" Text="Others" VerticalAlignment="Center" />
+        <ItemsControl Grid.Row="1" Grid.RowSpan="3" Grid.Column="1" Grid.ColumnSpan="3" ItemsSource="{Binding Boxes}" IsEnabled="{Binding CanChange}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="3" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="d:PermissionBox">
+              <CheckBox IsChecked="{Binding Value}" IsThreeState="{Binding IsThreeState}" AutomationProperties.Name="{Binding Name}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+      <TextBlock Classes="muted" Text="{Binding PermissionText}" />
+      <CheckBox Content="Also for everything in the folders" IsChecked="{Binding EverythingBelow}" IsVisible="{Binding CanChangeBelow}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

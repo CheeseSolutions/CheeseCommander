@@ -4,6 +4,7 @@ using CheeseCommander.App.Dialogs;
 using CheeseCommander.Core.Archives;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
+using CheeseCommander.Core.Native;
 using CheeseCommander.Core.Operations;
 using CheeseCommander.Core.Workspaces;
 
@@ -166,6 +167,89 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
         var sources = paths.ToList();
         if (move) sources.RemoveAll(s => folder.Equals(s.Parent));
         if (sources.Count > 0) await RunAsync(null, move ? OperationRequest.Move(sources, folder) : OperationRequest.Copy(sources, folder));
+    }
+
+    /// <summary>Shows what is known about the files, and changes who may do what with them.</summary>
+    public async Task PropertiesAsync()
+    {
+        var tab = workspace.Active.Current;
+        if (Selected(tab) is not { } sources) return;
+        var inArchive = tab.Folder.Container is not null;
+        // Windows' own window has more, but is for one.
+        if (!inArchive && sources.Count == 1 && PropertySheet.Show(sources[0].Path)) return;
+
+        var entries = tab.Browser.View.Targets.ToList();
+        var properties = await Task.Run(() => ReadProperties([.. sources.Zip(entries)], inArchive));
+        var change = new DialogButton("Change", IsDefault: true);
+        using var cancel = new CancellationTokenSource();
+        if (properties.HasFolders) _ = MeasureAsync(properties, [.. sources.Zip(entries)], cancel.Token);
+        var answer = await dialogs.AskAsync(new Dialog
+        {
+            Title = sources.Count == 1 ? sources[0].Name : Count(sources.Count),
+            Properties = properties,
+            Buttons = properties.CanChange ? [change, new DialogButton("Cancel")] : [new DialogButton("Close", IsDefault: true)],
+        });
+        await cancel.CancelAsync();
+        if (answer != change || properties.Change is { IsNothing: true } || properties.Change is not { } wanted) return;
+
+        var problems = await Task.Run(() => Permissions.Change(sources, wanted, properties.EverythingBelow));
+        await tab.Browser.RefreshAsync();
+        if (problems.Count == 0)
+        {
+            notify($"Changed the permissions of {(sources.Count == 1 ? $"'{sources[0].Name}'" : Count(sources.Count))}");
+            return;
+        }
+        await dialogs.AskAsync(new Dialog
+        {
+            Title = $"The permissions of {Count(problems.Count)} could not be changed",
+            Message = "Only the owner of a file can change them.",
+            Details = [.. problems.Take(NamesShown).Select(p => $"{p.Path}: {p.Problem}"), .. problems.Count > NamesShown ? [$"and {problems.Count - NamesShown} more"] : Array.Empty<string>()],
+            Buttons = [new DialogButton("OK", IsDefault: true)],
+        });
+    }
+
+    private static PropertiesViewModel ReadProperties(IReadOnlyList<(EntryPath Path, FileEntry Entry)> found, bool inArchive)
+    {
+        if (inArchive)
+        {
+            var known = found.Select(f => f.Entry.Mode).OfType<UnixFileMode>().ToList();
+            return new PropertiesViewModel(found, known.Count == found.Count ? known : [], null, null, canChange: false);
+        }
+        var modes = new List<UnixFileMode>();
+        DateTime? created = null;
+        try
+        {
+            if (found.Count == 1 && !found[0].Entry.IsBroken) created = File.GetCreationTime(found[0].Path.Path);
+            foreach (var (path, entry) in found)
+            {
+                // Broken links have none.
+                if (!OperatingSystem.IsWindows() && !entry.IsBroken) modes.Add(File.GetUnixFileMode(path.Path));
+            }
+            if (modes.Count < found.Count) modes.Clear();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            modes.Clear();
+        }
+        var owners = found.Select(f => Permissions.OwnerOf(f.Path)).Distinct().ToList();
+        return new PropertiesViewModel(found, modes, owners.Count == 1 ? owners[0] : null, created, canChange: true);
+    }
+
+    private async Task MeasureAsync(PropertiesViewModel properties, IReadOnlyList<(EntryPath Path, FileEntry Entry)> found, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var size = 0L;
+            foreach (var (path, entry) in found)
+            {
+                size += entry is { IsFolder: true, IsLink: false } ? await FolderSize.MeasureAsync(files, path, cancellationToken) : entry.Size ?? 0;
+            }
+            properties.ShowSize(size);
+        }
+        catch (OperationCanceledException)
+        {
+            // The properties were closed.
+        }
     }
 
     public async Task MarkAsync(bool mark)

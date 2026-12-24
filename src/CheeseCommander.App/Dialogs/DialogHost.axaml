@@ -20,6 +20,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <d:PropertiesView DataContext="{Binding Properties}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBox Name="InputBox" Text="{Binding Input}" IsVisible="{Binding HasInput}" />
         <TextBlock Name="ProblemText" Text="{Binding Problem}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap"
                    IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

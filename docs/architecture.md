@@ -8,7 +8,7 @@ CheeseCommander.App ──► CheeseCommander.Core
   - `Files`: `IFileSystem` lists and watches folders and opens files (`LocalFileSystem` is the disk). An `EntryPath` is a
     local path or a path inside a container file, which is how archives are browsed like folders. `EntryOrder` sorts a
     listing; names go by the user's language, with numbers by value. `FolderSize` adds up a folder, `FileKinds` tells a
-    file's kind by its extension, and `NameMasks` reads masks such as `*.jpg; *.png`.
+    file's kind by its extension, `Permissions` changes who may do what (Windows shows its own `PropertySheet`), and `NameMasks` reads masks such as `*.jpg; *.png`.
   - `Archives`: `ArchiveFileSystem` adds the insides of zip, tar, tar.gz and tar.zst files to the local disk, read-only,
     with .NET's own readers. `ArchiveKinds` knows them by name. An archive is open only while a pane, a copy or a stream
     uses it, so it does not keep a disk from being unmounted. A compressed tar has no table of contents: it is unpacked
