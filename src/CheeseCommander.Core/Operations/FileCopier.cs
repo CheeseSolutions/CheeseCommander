@@ -104,7 +104,9 @@ internal static class FileCopier
         }
     }
 
-    private static void Write(string target, bool replace, RenameEntry rename, Action<string> write)
+    /// <summary>Makes a file in one step, as others see it.</summary>
+    /// <param name="write">Gets the temporary name to write to.</param>
+    public static void Write(string target, bool replace, RenameEntry rename, Action<string> write)
     {
         var temporary = Path.Join(Path.GetDirectoryName(target), $".{Guid.NewGuid():N}.cheesecommander-part");
         try

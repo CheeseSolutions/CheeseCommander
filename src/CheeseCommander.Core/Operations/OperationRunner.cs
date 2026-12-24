@@ -1,3 +1,4 @@
+using CheeseCommander.Core.Archives;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Native;
 
@@ -41,6 +42,9 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
                 break;
             case OperationKind.Delete:
                 foreach (var node in ReadAll(Request.Sources)) Delete(node);
+                break;
+            case OperationKind.Pack:
+                Pack(Request.TargetFolder!, Request.NewName!);
                 break;
         }
     }
@@ -89,6 +93,90 @@ internal sealed class OperationRunner(Operation operation, IOperationPrompts pro
         }
         foreach (var (node, target) in _links) TransferFile(node, target, move: false);
         foreach (var (node, target) in Enumerable.Reverse(_unpacked)) FileCopier.SetModified(target.Path, node.Entry);
+    }
+
+    private void Pack(EntryPath targetFolder, string name)
+    {
+        using var open = files.KeepOpen(Request.Sources[0]);
+        if (!Attempt(targetFolder, () => Directory.CreateDirectory(targetFolder.Path))) return;
+        var target = targetFolder.Child(name);
+        var nodes = ReadAll(Request.Sources);
+        var replace = false;
+        if (Facts(target) is { } existing)
+        {
+            var archive = new FileEntry { Name = name, Size = operation.Progress.TotalBytes, Modified = DateTimeOffset.Now };
+            switch (Resolve(new SourceNode(target, archive), target, existing))
+            {
+                case ConflictChoice.Overwrite:
+                    replace = true;
+                    break;
+                case ConflictChoice.KeepBoth:
+                    target = FreeName(target);
+                    break;
+                default:
+                    return;
+            }
+        }
+        FileCopier.Write(target.Path, replace, rename, temporary =>
+        {
+            using var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write);
+            using var writer = ArchiveWriter.Create(ArchiveKinds.Of(name)!.Value, file);
+            foreach (var node in nodes) Pack(writer, node, node.Path.Name, target);
+        });
+    }
+
+    /// <param name="path">The entry's place in the archive.</param>
+    /// <param name="target">The archive. One that is replaced can be in a folder that is packed, but does not go into itself.</param>
+    private void Pack(ArchiveWriter writer, SourceNode node, string path, EntryPath target)
+    {
+        operation.Checkpoint();
+        operation.Working(node.Path);
+        var bytes = 0L;
+        if (node.IsFolder)
+        {
+            writer.AddFolder(path, WithMode(node));
+            foreach (var child in node.Children) Pack(writer, child, $"{path}/{child.Path.Name}", target);
+        }
+        else if (node.Entry.IsLink)
+        {
+            Attempt(node.Path, () =>
+            {
+                var to = node.IsUnpacked ? node.Entry.LinkTarget : new FileInfo(node.Path.Path).LinkTarget;
+                if (string.IsNullOrEmpty(to)) throw new IOException("The link cannot be read.");
+                writer.AddLink(path, node.Entry with { LinkTarget = to });
+            });
+        }
+        else if (!node.Path.Equals(target))
+        {
+            Stream? content = null;
+            Attempt(node.Path, () => content = files.OpenOnceAsync(node.Path).GetAwaiter().GetResult());
+            using (content)
+            {
+                // Not in an attempt: a file that ends halfway spoils the archive, so the operation fails with it.
+                if (content is not null) writer.AddFile(path, WithMode(node), new PackedContent(content, content.Length, Count));
+            }
+        }
+        operation.AddDone(node.Size - bytes, 1);
+
+        void Count(long count)
+        {
+            bytes += count;
+            operation.AddDone(count, 0);
+            operation.Checkpoint();
+        }
+    }
+
+    private static FileEntry WithMode(SourceNode node)
+    {
+        if (node.IsUnpacked || OperatingSystem.IsWindows()) return node.Entry;
+        try
+        {
+            return node.Entry with { Mode = File.GetUnixFileMode(node.Path.Path) & (UnixFileMode)0b111_111_111 };
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return node.Entry;
+        }
     }
 
     /// <returns>True when all of the node arrived (and, for a move, left).</returns>

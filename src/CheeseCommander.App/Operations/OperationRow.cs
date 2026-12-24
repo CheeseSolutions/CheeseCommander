@@ -20,6 +20,7 @@ internal sealed class OperationRow(Operation operation) : INotifyPropertyChanged
     {
         OperationKind.Copy => $"Copying to {operation.Request.TargetFolder}",
         OperationKind.Move => $"Moving to {operation.Request.TargetFolder}",
+        OperationKind.Pack => $"Packing into {operation.Request.NewName}",
         OperationKind.Trash => "Moving to the trash",
         _ => "Deleting",
     };

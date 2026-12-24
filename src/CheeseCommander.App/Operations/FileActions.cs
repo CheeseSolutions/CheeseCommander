@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using CheeseCommander.App.Dialogs;
+using CheeseCommander.Core.Archives;
 using CheeseCommander.Core.Files;
 using CheeseCommander.Core.Listing;
 using CheeseCommander.Core.Operations;
@@ -24,6 +25,30 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     public Task CopyAsync() => TransferAsync(move: false);
 
     public Task MoveAsync() => TransferAsync(move: true);
+
+    /// <summary>Puts copies of the files into a new archive.</summary>
+    public async Task PackAsync()
+    {
+        var tab = workspace.Active.Current;
+        if (Selected(tab) is not { } sources) return;
+        var folder = tab.Folder;
+        var target = workspace.Target?.Current.Folder is { Container: null } other ? other : folder.OnDisk;
+        var name = sources.Count > 1 ? (folder.Parent is null ? "archive" : folder.Name)
+            : tab.Browser.View.Targets[0] is { IsFolder: false, Extension.Length: > 0 } file ? file.Name[..^(file.Extension.Length + 1)]
+            : sources[0].Name;
+        var text = await AskTextAsync(
+            $"Pack {(sources.Count == 1 ? $"'{sources[0].Name}'" : Count(sources.Count))} into",
+            "Pack",
+            target.Child(name + ".zip").Path,
+            t => ReadArchive(t, folder) is null ? "This cannot be the path of an archive: its name has to end with .zip, .tar, .tar.gz or .tar.zst." : null,
+            message: "The ending says what kind of archive it is: .zip, .tar, .tar.gz or .tar.zst");
+        if (text is null) return;
+        var archive = ReadArchive(text, folder)!;
+        await RunAsync(tab, OperationRequest.Pack(sources, archive.Parent!, archive.Name));
+
+        static EntryPath? ReadArchive(string text, EntryPath current) =>
+            PathInput.Resolve(text, current) is { Container: null, Parent: not null } path && ArchiveKinds.IsArchive(path.Name) ? path : null;
+    }
 
     public async Task RenameAsync()
     {
@@ -242,6 +267,7 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
             OperationKind.Copy => "copying",
             OperationKind.Move => request.NewName is not null && request.TargetFolder!.Equals(request.Sources[0].Parent) ? "renaming" : "moving",
             OperationKind.Trash => "moving to the trash:",
+            OperationKind.Pack => "packing",
             _ => "deleting",
         };
         return operation.State switch

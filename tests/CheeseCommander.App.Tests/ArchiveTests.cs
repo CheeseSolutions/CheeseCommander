@@ -73,6 +73,21 @@ public sealed class ArchiveTests : IDisposable
         Assert.Null(_app.ViewModel.Dialogs.Current);
     }
 
+    [AvaloniaFact]
+    public async Task Alt_f5_packs_what_is_marked()
+    {
+        await _app.OpenAsync("", "dir");
+        _app.Press(PhysicalKey.F5, RawInputModifiers.Alt);
+        Assert.Equal(_app.In("dir.zip"), _app.Dialog.Input);
+        _app.Dialog.Input = _app.In("dir.txt");
+        _app.Dialog.ChooseDefault();
+        Assert.NotNull(_app.Dialog.Problem);
+        _app.Dialog.Input = "dir.tar.gz";
+        _app.Dialog.ChooseDefault();
+        await TestWindow.UntilAsync(() => _app.ViewModel.Status == "Finished packing 'dir'");
+        Assert.Contains(Browser.View.Rows, r => r.Name == "dir.tar.gz");
+    }
+
     public void Dispose() => _app.Dispose();
 
     private async Task EnterAsync()

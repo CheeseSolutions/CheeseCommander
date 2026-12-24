@@ -29,6 +29,7 @@ internal static class AppCommands
             Make(Edit, "Files", "Edit", () => Do(app.EditCurrentAsync()), "F4"),
             Make(Copy, "Files", "Copy", () => Do(files.CopyAsync()), "F5"),
             Make(Move, "Files", "Move", () => Do(files.MoveAsync()), "F6"),
+            Make("file.pack", "Files", "Pack into an archive", () => Do(files.PackAsync()), "Alt+F5"),
             Make(Rename, "Files", "Rename", () => Do(files.RenameAsync()), "Shift+F6"),
             Make(NewFolder, "Files", "New folder", () => Do(files.NewFolderAsync()), "F7"),
             Make("file.newFile", "Files", "New text file", () => Do(files.NewFileAsync(app.EditAsync)), "Shift+F4"),

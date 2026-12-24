@@ -1,3 +1,4 @@
+using CheeseCommander.Core.Archives;
 using CheeseCommander.Core.Files;
 
 namespace CheeseCommander.Core.Operations;
@@ -8,6 +9,9 @@ public enum OperationKind
     Move,
     Trash,
     Delete,
+
+    /// <summary>Copies into a new archive.</summary>
+    Pack,
 }
 
 /// <summary>What to do with which entries. Made through the factory methods, which only allow sensible ones.</summary>
@@ -16,7 +20,7 @@ public sealed record OperationRequest
     private OperationRequest(OperationKind kind, IReadOnlyList<EntryPath> sources, EntryPath? target, string? newName)
     {
         if (sources.Count == 0) throw new ArgumentException("There is nothing to work on.", nameof(sources));
-        if (target?.Container is not null || (kind != OperationKind.Copy && sources.Any(s => s.Container is not null)))
+        if (target?.Container is not null || (kind is not (OperationKind.Copy or OperationKind.Pack) && sources.Any(s => s.Container is not null)))
         {
             throw new ArgumentException("Archives cannot be changed, only copied from.", nameof(sources));
         }
@@ -30,10 +34,10 @@ public sealed record OperationRequest
 
     public IReadOnlyList<EntryPath> Sources { get; }
 
-    /// <summary>Where a copy or move puts the sources; null for the others.</summary>
+    /// <summary>Where a copy or move puts the sources, or a new archive goes; null for the others.</summary>
     public EntryPath? TargetFolder { get; }
 
-    /// <summary>The name a single source gets in the target folder; null keeps its own.</summary>
+    /// <summary>The name a single source gets in the target folder, or the new archive's; null keeps its own.</summary>
     public string? NewName { get; }
 
     /// <summary>A rename in place, or the trash: over in a moment, however large the entries are.</summary>
@@ -58,6 +62,12 @@ public sealed record OperationRequest
 
     /// <summary>For good.</summary>
     public static OperationRequest Delete(IReadOnlyList<EntryPath> sources) => new(OperationKind.Delete, sources, null, null);
+
+    /// <param name="name">The archive's; its ending says of what kind it is.</param>
+    public static OperationRequest Pack(IReadOnlyList<EntryPath> sources, EntryPath targetFolder, string name) =>
+        ArchiveKinds.IsArchive(name)
+            ? new(OperationKind.Pack, sources, targetFolder, Checked(targetFolder, name))
+            : throw new ArgumentException($"'{name}' is not a name of an archive.", nameof(name));
 
     private static string Checked(EntryPath folder, string name) => folder.Child(name).Name;
 }
