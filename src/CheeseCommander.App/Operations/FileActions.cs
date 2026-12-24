@@ -124,7 +124,7 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
         }
         // They can be moved only once.
         if (isCut) await clipboard.ClearAsync();
-        await PutAsync(paths, folder, isCut);
+        await PutAsync(paths.Select(EntryPath.Local), folder, isCut);
     }
 
     /// <summary>The full paths as text, one per line.</summary>
@@ -136,9 +136,9 @@ internal sealed class FileActions(Workspace workspace, IFileSystem files, FileOp
     }
 
     /// <summary>Copies or moves files that were pasted or dropped here.</summary>
-    public async Task PutAsync(IReadOnlyList<string> paths, EntryPath folder, bool move)
+    public async Task PutAsync(IEnumerable<EntryPath> paths, EntryPath folder, bool move)
     {
-        var sources = paths.Select(EntryPath.Local).ToList();
+        var sources = paths.ToList();
         if (move) sources.RemoveAll(s => folder.Equals(s.Parent));
         if (sources.Count > 0) await RunAsync(null, move ? OperationRequest.Move(sources, folder) : OperationRequest.Copy(sources, folder));
     }

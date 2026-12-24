@@ -46,7 +46,8 @@ CheeseCommander.App ──► CheeseCommander.Core
     the OS's icon theme is not used.
   - `Controls/WorkspaceView` turns the layout tree into grids; a `PaneView` is kept as long as its pane lives.
     On Linux a drag of files stays inside the app until it leaves the window (`PaneView.FileDrag.cs`): KWin shows the
-    "forbidden" cursor for every drag the system knows of between X11 windows.
+    "forbidden" cursor for every drag the system knows of between X11 windows. A drag out of an archive stays inside on
+    every system, as other apps cannot read there; it only copies.
   - `Commands/AppCommands` lists all commands. The window's key handler, the menus, the key bar, the palette and the
     shortcuts page all read them from the `Keymap`; a new command is one line there. Keys that belong to the file list
     itself (arrows, Enter, Space, Insert, letters) are handled in `FileList` and cannot be rebound.

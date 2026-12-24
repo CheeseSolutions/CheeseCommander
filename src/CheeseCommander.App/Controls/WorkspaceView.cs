@@ -20,7 +20,7 @@ public sealed class WorkspaceView : Decorator
     internal event Action<Pane, FileEntry>? Opened;
 
     /// <summary>Files were dropped into a folder, to copy or (true) to move them.</summary>
-    internal event Action<IReadOnlyList<string>, EntryPath, bool>? Dropped;
+    internal event Action<IReadOnlyList<EntryPath>, EntryPath, bool>? Dropped;
 
     /// <summary>The menu of the lists' rows; set before <see cref="Workspace"/>.</summary>
     internal MenuFlyout? RowMenu { get; set; }

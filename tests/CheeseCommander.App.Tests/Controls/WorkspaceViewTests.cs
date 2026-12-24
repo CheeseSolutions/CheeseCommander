@@ -223,6 +223,51 @@ public sealed class WorkspaceViewTests : IDisposable
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Marked_files_are_dragged_out_of_an_archive(bool dragsInWindow)
+    {
+        var inWindow = PaneView.DragsInWindow;
+        PaneView.DragsInWindow = dragsInWindow;
+        try
+        {
+            using (var zip = System.IO.Compression.ZipFile.Open(_app.In("a.zip"), System.IO.Compression.ZipArchiveMode.Create))
+            {
+                foreach (var name in new[] { "one", "sub/two", "three" }) zip.CreateEntry(name);
+            }
+            var archive = EntryPath.RootOf(EntryPath.Local(_app.In("a.zip")));
+            Assert.True(await Left.Current.Browser.OpenAsync(archive));
+            Workspace.Activate(Right);
+            await _app.OpenAsync("dir");
+            Left.Current.Browser.View.MarkFiles("one", mark: true);
+            var rows = Left.Current.Browser.View.Rows.ToList();
+            Left.Current.Browser.View.ToggleMark(rows.FindIndex(r => r.Name == "sub"));
+            Dispatcher.UIThread.RunJobs();
+            var from = List(Left).TranslatePoint(new Point(40, FileList.HeaderHeight + ((rows.FindIndex(r => r.Name == "one") + 0.5) * FileList.RowHeight)), Window)!.Value;
+
+            Window.MouseDown(from, MouseButton.Left);
+            Window.MouseMove(from + new Vector(10, 0));
+            // Archives cannot be changed, and other apps cannot read what is in them.
+            Window.MouseMove(CenterOf(List(Left)));
+            Assert.Equal("No", View.ViewOf(Left).Cursor?.ToString());
+            Window.MouseMove(new Point(-50, -50));
+            Assert.Equal("No", View.ViewOf(Left).Cursor?.ToString());
+            Window.MouseMove(CenterOf(List(Right)), RawInputModifiers.Shift);
+            Assert.Equal("DragCopy", View.ViewOf(Left).Cursor?.ToString());
+            Window.MouseUp(CenterOf(List(Right)), MouseButton.Left, RawInputModifiers.Shift);
+
+            await TestWindow.UntilAsync(() => File.Exists(_app.In("dir/sub/two")) && File.Exists(_app.In("dir/one")));
+            await TestWindow.UntilAsync(() => _app.ViewModel.Operations.Operations.Count == 0);
+            Assert.False(File.Exists(_app.In("dir/three")));
+            Assert.Null(View.ViewOf(Left).Cursor);
+        }
+        finally
+        {
+            PaneView.DragsInWindow = inWindow;
+        }
+    }
+
     [AvaloniaFact]
     public async Task The_mouse_goes_back_and_forward_in_the_pane_under_it()
     {
