@@ -21,6 +21,8 @@ public sealed class CommandTests : IDisposable
 {
     private readonly TestWindow _app = new();
 
+    private Core.Files.EntryPath Local(string path) => Core.Files.EntryPath.Local(_app.In(path));
+
     private FolderView View => _app.ViewModel.Workspace.Active.Current.Browser.View;
 
     [AvaloniaFact]
@@ -279,10 +281,10 @@ public sealed class CommandTests : IDisposable
     {
         var folder = CheeseCommander.Core.Files.EntryPath.Local(_app.In("dir"));
         File.WriteAllText(_app.In("b.txt"), "b");
-        await _app.ViewModel.Files.PutAsync([_app.In("b.txt"), _app.In("dir/a.txt")], folder, move: true);
+        await _app.ViewModel.Files.PutAsync([Local("b.txt"), Local("dir/a.txt")], folder, move: true);
         Assert.False(File.Exists(_app.In("b.txt")));
         Assert.Equal(2, Directory.GetFiles(folder.Path).Length);
-        await _app.ViewModel.Files.PutAsync([_app.In("dir/a.txt")], folder, move: false);
+        await _app.ViewModel.Files.PutAsync([Local("dir/a.txt")], folder, move: false);
         Assert.Equal(3, Directory.GetFiles(folder.Path).Length);
     }
 

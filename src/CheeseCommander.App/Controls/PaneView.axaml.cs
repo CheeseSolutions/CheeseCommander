@@ -64,7 +64,7 @@ public sealed partial class PaneView : UserControl
     internal event Action<PaneView, FileEntry>? FileOpened;
 
     /// <summary>Files were dropped into a folder, to copy or (true) to move them.</summary>
-    internal event Action<IReadOnlyList<string>, EntryPath, bool>? Dropped;
+    internal event Action<IReadOnlyList<EntryPath>, EntryPath, bool>? Dropped;
 
     internal Pane Pane { get; } = null!;
 

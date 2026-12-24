@@ -13,6 +13,7 @@ namespace CheeseCommander.App.Controls;
 /// Files dragged from and to the list. On Linux a drag starts inside the window, without the system: KWin shows the
 /// "forbidden" cursor for all of a drag between X11 windows, whatever the app under the pointer answers. It becomes a
 /// drag of the system when the pointer leaves the window.
+/// Files in archives stay in the window on every system: other apps could not read them.
 /// </summary>
 public sealed partial class PaneView
 {
@@ -35,10 +36,10 @@ public sealed partial class PaneView
 
     private void OnDragStarted(PointerPressedEventArgs pressed, IReadOnlyList<FileEntry> entries)
     {
-        if (Pane.Current.Browser.Folder is not { Container: null } folder || TopLevel.GetTopLevel(this) is not { } window) return;
+        if (Pane.Current.Browser.Folder is not { } folder || TopLevel.GetTopLevel(this) is not { } window) return;
         var paths = entries.Select(e => folder.Child(e.Name)).ToList();
-        var data = FileTransfer.CreateAsync(window, [.. paths.Select(p => p.Path)]);
-        if (!DragsInWindow)
+        var data = folder.Container is null ? FileTransfer.CreateAsync(window, [.. paths.Select(p => p.Path)]) : null;
+        if (!DragsInWindow && data is not null)
         {
             _ = DragOutAsync(pressed, data);
             return;
@@ -61,10 +62,10 @@ public sealed partial class PaneView
         if (_fileDrag is not { } drag) return;
         var position = e.GetPosition(drag.Window);
         // Not before the data is there: the button could be released in the meantime.
-        if (!new Rect(drag.Window.ClientSize).Contains(position) && drag.Data.IsCompletedSuccessfully)
+        if (!new Rect(drag.Window.ClientSize).Contains(position) && drag.Data is { IsCompletedSuccessfully: true } data)
         {
             EndFileDrag();
-            _ = DragOutAsync(drag.Pressed, drag.Data);
+            _ = DragOutAsync(drag.Pressed, data);
             return;
         }
         ShowFileDrop(drag, position, e.KeyModifiers);
@@ -76,7 +77,7 @@ public sealed partial class PaneView
         ShowFileDrop(drag, e.GetPosition(drag.Window), e.KeyModifiers);
         var drop = drag.Drop;
         EndFileDrag();
-        if (drop is { } to) Dropped?.Invoke([.. drag.Paths.Select(p => p.Path)], to.Folder, Moves(e.KeyModifiers));
+        if (drop is { } to) Dropped?.Invoke(drag.Paths, to.Folder, drag.Moves(e.KeyModifiers));
     }
 
     private void OnFileDragKey(object? sender, KeyEventArgs e)
@@ -110,7 +111,7 @@ public sealed partial class PaneView
         }
         drag.Drop = view?.DropTarget(drag.Paths, drag.Window.TranslatePoint(position, view.Files) ?? default);
         view?.Files.DropRow = drag.Drop?.Row;
-        ShowCursor(drag.Drop is null ? StandardCursorType.No : Moves(keys) ? StandardCursorType.DragMove : StandardCursorType.DragCopy);
+        ShowCursor(drag.Drop is null ? StandardCursorType.No : drag.Moves(keys) ? StandardCursorType.DragMove : StandardCursorType.DragCopy);
     }
 
     private void EndFileDrag()
@@ -137,15 +138,12 @@ public sealed partial class PaneView
         Files.DropRow = null;
         e.Handled = true;
         if (DropTarget(e) is not { } target) return;
-        Dropped?.Invoke(FileTransfer.LocalPaths(e.DataTransfer.TryGetFiles()), target.Folder, Moves(e));
+        Dropped?.Invoke([.. FileTransfer.LocalPaths(e.DataTransfer.TryGetFiles()).Select(EntryPath.Local)], target.Folder, Moves(e));
     }
 
     /// <summary>Copying is the default, as it can be undone more easily; Shift moves.</summary>
     private static bool Moves(DragEventArgs e) =>
         e.DragEffects.HasFlag(DragDropEffects.Move) && (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || !e.DragEffects.HasFlag(DragDropEffects.Copy));
-
-    /// <summary>The same for a drag inside the window; Ctrl copies, as it does for the system's drags.</summary>
-    private static bool Moves(KeyModifiers keys) => keys.HasFlag(KeyModifiers.Shift) && !keys.HasFlag(KeyModifiers.Control);
 
     private (EntryPath Folder, int Row)? DropTarget(DragEventArgs e) =>
         e.DataTransfer.Contains(DataFormat.File)
@@ -170,7 +168,7 @@ public sealed partial class PaneView
     }
 
     /// <summary>A drag that is still inside the window.</summary>
-    private sealed class FileDrag(TopLevel window, PointerPressedEventArgs pressed, List<EntryPath> paths, Task<(DataTransfer Data, int Count)> data)
+    private sealed class FileDrag(TopLevel window, PointerPressedEventArgs pressed, List<EntryPath> paths, Task<(DataTransfer Data, int Count)>? data)
     {
         public TopLevel Window { get; } = window;
 
@@ -178,13 +176,18 @@ public sealed partial class PaneView
 
         public List<EntryPath> Paths { get; } = paths;
 
-        /// <summary>For the system, in case the drag leaves the window.</summary>
-        public Task<(DataTransfer Data, int Count)> Data { get; } = data;
+        /// <summary>For the system, in case the drag leaves the window; null for files in an archive, which cannot.</summary>
+        public Task<(DataTransfer Data, int Count)>? Data { get; } = data;
 
         public Point Position { get; set; }
 
         public PaneView? Over { get; set; }
 
         public (EntryPath Folder, int Row)? Drop { get; set; }
+
+        /// <summary>
+        /// Shift moves and Ctrl copies, as for the system's drags. Files in an archive are only copied: it cannot be changed.
+        /// </summary>
+        public bool Moves(KeyModifiers keys) => Data is not null && keys.HasFlag(KeyModifiers.Shift) && !keys.HasFlag(KeyModifiers.Control);
     }
 }
