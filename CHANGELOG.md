@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file. The format is b
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It is generated from `changes/unreleased/` at each
 release (`dotnet cheese changes release`).
 
+## [0.4.0] - 2026-12-25
+
+### Added
+- Alt+F5 packs files and folders into a new zip, tar, tar.gz or tar.zst archive
+- Archives as folders: Enter opens zip, tar, tar.gz and tar.zst files. View and search the files in them, and copy them out with F5
+- Drag files out of an archive to another pane to copy them there
+- Open with (Ctrl+Shift+Enter): choose the app that opens the marked files
+- Properties and permissions (Alt+Enter), for one or many files and everything in a folder
+- Work as administrator: on Linux, copy, move, rename, delete, make folders and change permissions with the administrator's password where your own rights are not enough; on Windows, restart the app as administrator
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
